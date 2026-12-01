@@ -1,6 +1,6 @@
 import 'dotenv/config'
 import fs from 'node:fs'
-import pg from 'pg'
+import { makePgClient } from './lib/db.js'
 
 const url = process.env.SUPABASE_DB_URL
 if (!url) {
@@ -11,7 +11,7 @@ if (!url) {
 }
 
 const sql = fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8')
-const client = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
+const client = makePgClient(url)
 
 try {
   await client.connect()
