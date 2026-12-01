@@ -7,7 +7,7 @@
 - [x] Step 5: Natural-language expense entry
 - [x] Step 6: Receipt upload and drag-and-drop assignment
 - [x] Step 7: Shopping list and money pool
-- [ ] Step 8: Bill reminders and ICS export
+- [x] Step 8: Bill reminders and ICS export
 - [ ] Step 9: Household voting
 - [x] Step 10: Emergency fund with recurring contributions
 - [x] Step 11: QA hardening, tests, and demo docs

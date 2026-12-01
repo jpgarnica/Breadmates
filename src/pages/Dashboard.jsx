@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ReminderBanner from '../components/ReminderBanner.jsx'
 import { computeBalances, positionFor, settleUp } from '../lib/balances.js'
 import { fetchLedger, recordPayment, useAsync } from '../lib/data.js'
 import { formatCents } from '../lib/money.js'
@@ -58,6 +59,7 @@ export default function Dashboard() {
   return (
     <div className="stack">
       <h1>Dashboard</h1>
+      <ReminderBanner />
 
       {notice && <div className="alert ok">{notice}</div>}
       {actionError && <div className="alert error">{actionError}</div>}

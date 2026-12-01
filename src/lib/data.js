@@ -148,3 +148,31 @@ export async function markBought({ householdId, userId, item, priceCents, fromPo
     }
   }
 }
+
+// ---- Bills and reminders ----
+
+export async function fetchBills(householdId) {
+  return check(
+    await supabase.from('bills').select('*').eq('household_id', householdId).order('due_date', { ascending: true }),
+    'Loading bills'
+  )
+}
+
+export async function addBill({ householdId, name, amountCents, dueDate, recurrence }) {
+  check(
+    await supabase
+      .from('bills')
+      .insert({ household_id: householdId, name, amount_cents: amountCents, due_date: dueDate, recurrence }),
+    'Adding bill'
+  )
+}
+
+// Recurring bills move to their next due date. One-time bills are removed.
+export async function markBillPaid(bill, nextDueDate) {
+  if (nextDueDate) check(await supabase.from('bills').update({ due_date: nextDueDate }).eq('id', bill.id), 'Updating bill')
+  else check(await supabase.from('bills').delete().eq('id', bill.id), 'Removing bill')
+}
+
+export async function deleteBill(billId) {
+  check(await supabase.from('bills').delete().eq('id', billId), 'Deleting bill')
+}

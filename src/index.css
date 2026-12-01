@@ -314,3 +314,13 @@ th.num {
   border-color: var(--accent);
   color: var(--accent-ink);
 }
+
+/* Bill status badges */
+.badge.late {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.badge.soon {
+  background: var(--warn-bg);
+  color: #7a4b00;
+}
