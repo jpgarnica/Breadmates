@@ -1,0 +1,191 @@
+-- Roommate Expense Manager schema. Safe to run more than once.
+-- All money columns are integer cents.
+
+create extension if not exists pgcrypto;
+
+create table if not exists households (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  fund_goal_cents integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists members (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  household_id uuid not null references households(id) on delete cascade,
+  display_name text not null,
+  created_at timestamptz not null default now(),
+  primary key (user_id, household_id)
+);
+
+create table if not exists expenses (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  description text not null,
+  amount_cents integer not null check (amount_cents > 0),
+  paid_by uuid not null references auth.users(id),
+  category text not null default 'other',
+  source text not null default 'manual',
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
+
+-- One row per person per expense. item_name is set for receipt items.
+create table if not exists expense_shares (
+  id uuid primary key default gen_random_uuid(),
+  expense_id uuid not null references expenses(id) on delete cascade,
+  user_id uuid not null references auth.users(id),
+  share_cents integer not null check (share_cents >= 0),
+  item_name text
+);
+
+-- Simulated settle-ups. No real money moves.
+create table if not exists payments (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  from_user uuid not null references auth.users(id),
+  to_user uuid not null references auth.users(id),
+  amount_cents integer not null check (amount_cents > 0),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists shopping_items (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  name text not null,
+  added_by uuid references auth.users(id),
+  bought boolean not null default false,
+  price_cents integer,
+  bought_by uuid references auth.users(id),
+  paid_from_pool boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+-- Signed amounts: contributions are positive, pool purchases are negative.
+create table if not exists pool_ledger (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  user_id uuid references auth.users(id),
+  amount_cents integer not null,
+  note text not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists bills (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  name text not null,
+  amount_cents integer not null check (amount_cents > 0),
+  due_date date not null,
+  recurrence text not null default 'none' check (recurrence in ('none','weekly','monthly')),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists polls (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  question text not null,
+  options jsonb not null,
+  status text not null default 'open' check (status in ('open','closed')),
+  created_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists votes (
+  poll_id uuid not null references polls(id) on delete cascade,
+  user_id uuid not null references auth.users(id),
+  option_index integer not null,
+  created_at timestamptz not null default now(),
+  primary key (poll_id, user_id)
+);
+
+create table if not exists fund_plans (
+  household_id uuid not null references households(id) on delete cascade,
+  user_id uuid not null references auth.users(id),
+  amount_cents integer not null check (amount_cents > 0),
+  frequency text not null check (frequency in ('weekly','monthly')),
+  next_due date not null,
+  primary key (household_id, user_id)
+);
+
+create table if not exists fund_contributions (
+  id uuid primary key default gen_random_uuid(),
+  household_id uuid not null references households(id) on delete cascade,
+  user_id uuid not null references auth.users(id),
+  amount_cents integer not null check (amount_cents > 0),
+  created_at timestamptz not null default now()
+);
+
+-- Membership helper used by every row level security policy.
+create or replace function is_household_member(h uuid)
+returns boolean
+language sql
+security definer
+set search_path = public
+stable
+as $$
+  select exists (
+    select 1 from members where household_id = h and user_id = auth.uid()
+  );
+$$;
+
+-- Row level security: users only see and change rows of their own household.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'households','members','expenses','expense_shares','payments','shopping_items',
+    'pool_ledger','bills','polls','votes','fund_plans','fund_contributions'
+  ]
+  loop
+    execute format('alter table %I enable row level security', t);
+  end loop;
+end $$;
+
+-- Tables with a household_id column.
+do $$
+declare
+  t text;
+begin
+  foreach t in array array[
+    'expenses','payments','shopping_items','pool_ledger','bills','polls','fund_plans','fund_contributions'
+  ]
+  loop
+    execute format('drop policy if exists %I on %I', t || '_household', t);
+    execute format(
+      'create policy %I on %I for all using (is_household_member(household_id)) with check (is_household_member(household_id))',
+      t || '_household', t
+    );
+  end loop;
+end $$;
+
+drop policy if exists households_member on households;
+create policy households_member on households for all
+  using (is_household_member(id)) with check (is_household_member(id));
+
+drop policy if exists members_household on members;
+create policy members_household on members for select
+  using (is_household_member(household_id));
+
+drop policy if exists expense_shares_household on expense_shares;
+create policy expense_shares_household on expense_shares for all
+  using (exists (select 1 from expenses e where e.id = expense_id and is_household_member(e.household_id)))
+  with check (exists (select 1 from expenses e where e.id = expense_id and is_household_member(e.household_id)));
+
+-- Votes: members of the poll's household can read; each person writes only their own vote.
+drop policy if exists votes_read on votes;
+create policy votes_read on votes for select
+  using (exists (select 1 from polls p where p.id = poll_id and is_household_member(p.household_id)));
+
+drop policy if exists votes_write on votes;
+create policy votes_write on votes for insert
+  with check (user_id = auth.uid()
+    and exists (select 1 from polls p where p.id = poll_id and is_household_member(p.household_id)));
+
+drop policy if exists votes_update on votes;
+create policy votes_update on votes for update
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+drop policy if exists votes_delete on votes;
+create policy votes_delete on votes for delete using (user_id = auth.uid());

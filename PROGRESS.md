@@ -1,7 +1,7 @@
 # Progress
 
 - [x] Step 1: Project setup and CLAUDE.md
-- [ ] Step 2: Database schema, seed, and db setup
+- [x] Step 2: Database schema, seed, and db setup
 - [ ] Step 3: Login and app shell
 - [ ] Step 4: Expenses, balances, and settle-up
 - [ ] Step 5: Natural-language expense entry
