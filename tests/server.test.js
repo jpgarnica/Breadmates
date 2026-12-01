@@ -1,0 +1,166 @@
+// Server tests against fake Supabase and fake Gemini servers. No real keys or network needed.
+import test, { after, before } from 'node:test'
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import { createApp } from '../server/app.js'
+
+const MEMBERS = [
+  { user_id: 'juan', display_name: 'Juan' },
+  { user_id: 'anthony', display_name: 'Anthony' },
+  { user_id: 'rania', display_name: 'Rania' },
+]
+
+let supabase, gemini, api
+const geminiCalls = []
+let geminiBehavior = {} // model -> { status, body }
+
+function listen(handler) {
+  return new Promise((resolve) => {
+    const server = http.createServer(handler)
+    server.listen(0, '127.0.0.1', () => resolve(server))
+  })
+}
+const urlOf = (server) => `http://127.0.0.1:${server.address().port}`
+
+before(async () => {
+  supabase = await listen((req, res) => {
+    const ok = req.headers.authorization === 'Bearer good'
+    res.setHeader('Content-Type', 'application/json')
+    if (req.url.startsWith('/auth/v1/user')) {
+      res.statusCode = ok ? 200 : 401
+      return res.end(JSON.stringify(ok ? { id: 'juan' } : { msg: 'bad token' }))
+    }
+    if (req.url.startsWith('/rest/v1/members')) {
+      res.statusCode = ok ? 200 : 401
+      return res.end(JSON.stringify(ok ? MEMBERS : []))
+    }
+    res.statusCode = 404
+    res.end('{}')
+  })
+  gemini = await listen((req, res) => {
+    const model = decodeURIComponent(req.url.split('/models/')[1].split(':')[0])
+    geminiCalls.push({ model, key: req.headers['x-goog-api-key'] })
+    const behavior = geminiBehavior[model] ?? { status: 500, body: {} }
+    res.statusCode = behavior.status
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify(behavior.body))
+  })
+  api = await listen(createApp())
+
+  process.env.VITE_SUPABASE_URL = urlOf(supabase)
+  process.env.VITE_SUPABASE_ANON_KEY = 'anon'
+  process.env.GEMINI_BASE_URL = urlOf(gemini)
+  process.env.GEMINI_API_KEY = 'test-key'
+  process.env.GEMINI_MODEL = 'model-a'
+  process.env.GEMINI_MODEL_FALLBACK = 'model-b'
+})
+
+after(() => {
+  for (const s of [supabase, gemini, api]) s.close()
+})
+
+const aiReply = (obj) => ({ status: 200, body: { candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] } })
+
+async function parse(text, token = 'good') {
+  const res = await fetch(`${urlOf(api)}/api/parse-expense`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ text }),
+  })
+  return { status: res.status, body: await res.json() }
+}
+
+test('rejects a request with no login token', async () => {
+  const r = await parse('I paid $5 for milk', null)
+  assert.equal(r.status, 401)
+  assert.equal(geminiCalls.length, 0)
+})
+
+test('rejects a bad token before any AI call', async () => {
+  const r = await parse('I paid $5 for milk', 'bad')
+  assert.equal(r.status, 401)
+  assert.equal(geminiCalls.length, 0)
+})
+
+test('rejects empty and over-long text', async () => {
+  assert.equal((await parse('   ')).status, 400)
+  assert.equal((await parse('x'.repeat(501))).status, 400)
+})
+
+test('AI path: valid answer is normalized and unknown names are reported', async () => {
+  geminiCalls.length = 0
+  geminiBehavior = {
+    'model-a': aiReply({
+      amount: 63,
+      payer: 'me',
+      category: 'groceries',
+      description: 'Kroger groceries',
+      participants: ['me', 'Anthony', 'Rania', 'Taylor'],
+    }),
+  }
+  const r = await parse('I paid $63 at Kroger, split between me, Anthony, and Rania')
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'ai')
+  assert.equal(r.body.parsed.amountCents, 6300)
+  assert.equal(r.body.parsed.paidBy, 'juan')
+  assert.deepEqual(r.body.parsed.participantIds.sort(), ['anthony', 'juan', 'rania'])
+  assert.deepEqual(r.body.parsed.unknownNames, ['Taylor'])
+  assert.equal(geminiCalls[0].key, 'test-key')
+})
+
+test('AI result with a bad category or amount is cleaned up', async () => {
+  geminiBehavior = {
+    'model-a': aiReply({ amount: -4, payer: 'Nobody', category: 'spaceships', description: '', participants: [] }),
+  }
+  const r = await parse('something odd')
+  assert.equal(r.body.source, 'ai')
+  assert.equal(r.body.parsed.amountCents, null)
+  assert.equal(r.body.parsed.category, 'other')
+  assert.equal(r.body.parsed.paidBy, 'juan')
+  assert.equal(r.body.parsed.participantIds.length, 3)
+})
+
+test('a 429 on the first model retries once with the fallback model', async () => {
+  geminiCalls.length = 0
+  geminiBehavior = {
+    'model-a': { status: 429, body: {} },
+    'model-b': aiReply({ amount: 10, payer: 'Juan', category: 'dining', description: 'Pizza', participants: ['Juan'] }),
+  }
+  const r = await parse('I paid $10 for pizza')
+  assert.equal(r.body.source, 'ai')
+  assert.deepEqual(geminiCalls.map((c) => c.model), ['model-a', 'model-b'])
+})
+
+test('both models failing falls back to the basic parser', async () => {
+  geminiCalls.length = 0
+  geminiBehavior = { 'model-a': { status: 429, body: {} }, 'model-b': { status: 500, body: {} } }
+  const r = await parse('I paid $63 at Kroger, split between me, Anthony, and Rania')
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'basic')
+  assert.equal(r.body.parsed.amountCents, 6300)
+  assert.equal(geminiCalls.length, 2)
+})
+
+test('garbage from the model falls back to the basic parser', async () => {
+  geminiBehavior = { 'model-a': { status: 200, body: { candidates: [{ content: { parts: [{ text: 'not json at all' }] } }] } }, 'model-b': { status: 200, body: {} } }
+  const r = await parse('I paid $20 for dinner')
+  assert.equal(r.body.source, 'basic')
+  assert.equal(r.body.parsed.amountCents, 2000)
+})
+
+test('a missing Gemini key skips AI and uses the basic parser', async () => {
+  geminiCalls.length = 0
+  const saved = process.env.GEMINI_API_KEY
+  delete process.env.GEMINI_API_KEY
+  const r = await parse('I paid $15 for coffee')
+  process.env.GEMINI_API_KEY = saved
+  assert.equal(r.body.source, 'basic')
+  assert.equal(geminiCalls.length, 0)
+})
+
+test('health endpoint never exposes the key', async () => {
+  const res = await fetch(`${urlOf(api)}/api/health`)
+  const text = await res.text()
+  assert.ok(!text.includes('test-key'))
+  assert.equal(JSON.parse(text).geminiKeySet, true)
+})

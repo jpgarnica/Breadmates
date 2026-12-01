@@ -7,3 +7,22 @@ export const SOURCE_LABELS = {
   'nl-basic': 'Basic parser',
   receipt: 'Receipt',
 }
+
+// Keyword map for the no-AI fallback. First matching category wins.
+const KEYWORDS = [
+  ['rent', ['rent', 'lease']],
+  ['utilities', ['electric', 'electricity', 'power', 'water', 'gas bill', 'internet', 'wifi', 'wi-fi', 'spectrum', 'xfinity', 'utility', 'utilities', 'trash service']],
+  ['groceries', ['kroger', 'heb', 'h-e-b', 'walmart', 'costco', 'aldi', 'trader joe', 'whole foods', 'tom thumb', 'safeway', 'publix', 'grocery', 'groceries', 'produce', 'milk', 'eggs']],
+  ['household', ['target', 'paper towel', 'paper towels', 'dish soap', 'detergent', 'cleaning', 'trash bag', 'trash bags', 'toilet paper', 'supplies', 'ikea', 'lightbulb', 'sponges']],
+  ['dining', ['restaurant', 'dinner', 'lunch', 'brunch', 'breakfast', 'pizza', 'takeout', 'take-out', 'doordash', 'uber eats', 'chipotle', 'taco', 'tacos', 'sushi', 'burger', 'cafe', 'coffee', 'starbucks', 'bar', 'drinks']],
+]
+
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+export function guessCategory(text) {
+  const t = String(text ?? '').toLowerCase()
+  for (const [category, words] of KEYWORDS) {
+    if (words.some((w) => new RegExp(`(^|[^a-z])${escapeRegex(w)}([^a-z]|$)`).test(t))) return category
+  }
+  return 'other'
+}

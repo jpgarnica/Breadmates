@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import ExpenseForm from '../components/ExpenseForm.jsx'
+import { parseExpenseText } from '../lib/api.js'
 import { SOURCE_LABELS } from '../lib/categories.js'
 import { addExpense, fetchLedger, useAsync } from '../lib/data.js'
 import { formatCents } from '../lib/money.js'
 import { useAuth } from '../lib/auth.jsx'
+
+const EXAMPLE = 'I paid $63 at Kroger, split between me, Anthony, and Rania.'
 
 export default function Expenses() {
   const { household, members, userId, nameOf } = useAuth()
@@ -11,14 +14,40 @@ export default function Expenses() {
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState('')
 
-  async function save(payload) {
-    await addExpense({ householdId: household.id, userId, source: 'manual', ...payload })
+  // Natural-language entry
+  const [nlText, setNlText] = useState('')
+  const [nlBusy, setNlBusy] = useState(false)
+  const [nlError, setNlError] = useState('')
+  const [preview, setPreview] = useState(null) // { source, parsed, key }
+
+  async function save(payload, source = 'manual') {
+    await addExpense({ householdId: household.id, userId, source, ...payload })
     setAdding(false)
+    setPreview(null)
+    setNlText('')
     setNotice(`Saved "${payload.description}" for ${formatCents(payload.amountCents)}.`)
     reload()
   }
 
+  async function readText() {
+    setNlError('')
+    setNotice('')
+    setPreview(null)
+    const text = nlText.trim()
+    if (!text) return setNlError('Type what you paid for first, like: ' + EXAMPLE)
+    setNlBusy(true)
+    try {
+      const result = await parseExpenseText(text, members, userId)
+      setPreview({ ...result, key: Date.now() })
+    } catch (err) {
+      setNlError(err.message)
+    } finally {
+      setNlBusy(false)
+    }
+  }
+
   const sharesFor = (expenseId) => (data?.shares ?? []).filter((s) => s.expense_id === expenseId)
+  const p = preview?.parsed
 
   return (
     <div className="stack">
@@ -33,10 +62,68 @@ export default function Expenses() {
 
       {notice && <div className="alert ok">{notice}</div>}
 
+      <div className="card stack">
+        <h2>Type it the way you would text it</h2>
+        <textarea
+          value={nlText}
+          onChange={(e) => setNlText(e.target.value)}
+          maxLength={500}
+          placeholder={EXAMPLE}
+          aria-label="Describe the expense"
+        />
+        <div className="row wrap">
+          <button className="btn primary" onClick={readText} disabled={nlBusy}>
+            {nlBusy ? 'Reading…' : 'Read it'}
+          </button>
+          <button className="btn small" onClick={() => setNlText(EXAMPLE)} disabled={nlBusy}>
+            Use example
+          </button>
+        </div>
+        {nlError && <div className="alert error">{nlError}</div>}
+
+        {preview && (
+          <div className="stack">
+            <div className="row wrap">
+              <strong>Check and confirm</strong>
+              {preview.source === 'ai' ? (
+                <span className="badge ai">AI</span>
+              ) : (
+                <span className="badge">Basic parser: AI unavailable</span>
+              )}
+            </div>
+            {p.amountCents === null && (
+              <div className="alert warn">I could not find an amount. Fill it in below, then save.</div>
+            )}
+            {p.unknownNames?.length > 0 && (
+              <div className="alert warn">
+                {p.unknownNames.join(', ')} {p.unknownNames.length === 1 ? 'is' : 'are'} not in this household, so{' '}
+                {p.unknownNames.length === 1 ? 'they were' : 'they were'} left out of the split.
+              </div>
+            )}
+            {p.note && <div className="muted">{p.note}</div>}
+            <ExpenseForm
+              key={preview.key}
+              members={members}
+              meId={userId}
+              initial={{
+                description: p.description,
+                amountText: p.amountCents ? (p.amountCents / 100).toFixed(2) : '',
+                paidBy: p.paidBy,
+                category: p.category,
+                participantIds: p.participantIds,
+              }}
+              submitLabel="Confirm and save"
+              onSave={(payload) => save(payload, preview.source === 'ai' ? 'nl-ai' : 'nl-basic')}
+              onCancel={() => setPreview(null)}
+            />
+          </div>
+        )}
+      </div>
+
       {adding && (
         <div className="card">
           <h2>New expense</h2>
-          <ExpenseForm members={members} meId={userId} onSave={save} onCancel={() => setAdding(false)} />
+          <ExpenseForm members={members} meId={userId} onSave={(payload) => save(payload)} onCancel={() => setAdding(false)} />
         </div>
       )}
 
