@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import { createClient } from '@supabase/supabase-js'
+import { secretKeyProblem } from '../src/lib/keys.js'
 import { splitEvenly } from '../src/lib/money.js'
 
 // Change the fictional roommate names here. Emails are built from the name.
@@ -16,7 +17,14 @@ if (!url || !serviceKey || !password || url.includes('your-project')) {
   process.exit(1)
 }
 
-const db = createClient(url, serviceKey, { auth: { persistSession: false } })
+const keyProblem = secretKeyProblem(serviceKey)
+if (keyProblem) {
+  console.error(keyProblem)
+  process.exit(1)
+}
+
+// Works with the new secret key (sb_secret_...) or the old service_role key.
+const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } })
 
 function check(result, label) {
   if (result.error) throw new Error(`${label}: ${result.error.message}`)

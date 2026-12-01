@@ -16,6 +16,7 @@
     "seed:reset": "node scripts/seed.js --reset"
   },
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "@supabase/supabase-js": "^2.120.0",
     "concurrently": "^10.0.7",
     "cors": "^2.8.6",

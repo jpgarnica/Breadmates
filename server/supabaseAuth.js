@@ -1,3 +1,4 @@
+import { publicKeyProblem } from '../src/lib/keys.js'
 import { HttpError } from './http.js'
 
 // Checks the Supabase access token sent by the browser, then loads the caller's household
@@ -5,8 +6,8 @@ import { HttpError } from './http.js'
 export async function authenticate(req) {
   const url = process.env.VITE_SUPABASE_URL
   const anonKey = process.env.VITE_SUPABASE_ANON_KEY
-  if (!url || !anonKey || url.includes('your-project')) {
-    throw new HttpError(503, 'The server has no Supabase settings. Fill in .env and restart.')
+  if (!url || url.includes('your-project') || publicKeyProblem(anonKey)) {
+    throw new HttpError(503, 'The server has no valid Supabase settings. Fill in .env and restart. Run "npm run doctor" to check.')
   }
   const header = req.get('authorization') || ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : ''

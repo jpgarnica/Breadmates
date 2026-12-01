@@ -1,7 +1,7 @@
 import cors from 'cors'
 import express from 'express'
 import { parseExpense } from './expenseParse.js'
-import { geminiConfigured } from './gemini.js'
+import { aiDisabled, geminiConfigured } from './gemini.js'
 import { HttpError, route } from './http.js'
 import { parseReceipt } from './receiptParse.js'
 import { suggestResolution } from './suggestResolution.js'
@@ -14,7 +14,7 @@ export function createApp() {
   app.use(express.json({ limit: '8mb' }))
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true, geminiKeySet: geminiConfigured() })
+    res.json({ ok: true, geminiKeySet: Boolean(process.env.GEMINI_API_KEY), aiDisabled: aiDisabled(), aiActive: geminiConfigured() })
   })
 
   app.post(

@@ -50,16 +50,20 @@ before(async () => {
   })
   gemini = await listen((req, res) => {
     const model = decodeURIComponent(req.url.split('/models/')[1].split(':')[0])
-    geminiCalls.push({ model, key: req.headers['x-goog-api-key'] })
-    const behavior = geminiBehavior[model] ?? { status: 500, body: {} }
-    res.statusCode = behavior.status
-    res.setHeader('Content-Type', 'application/json')
-    res.end(JSON.stringify(behavior.body))
+    let raw = ''
+    req.on('data', (c) => (raw += c))
+    req.on('end', () => {
+      geminiCalls.push({ model, key: req.headers['x-goog-api-key'], url: req.url, body: raw })
+      const behavior = geminiBehavior[model] ?? { status: 500, body: {} }
+      res.statusCode = behavior.status
+      res.setHeader('Content-Type', 'application/json')
+      res.end(JSON.stringify(behavior.body))
+    })
   })
   api = await listen(createApp())
 
   process.env.VITE_SUPABASE_URL = urlOf(supabase)
-  process.env.VITE_SUPABASE_ANON_KEY = 'anon'
+  process.env.VITE_SUPABASE_ANON_KEY = 'sb_publishable_test_key'
   process.env.GEMINI_BASE_URL = urlOf(gemini)
   process.env.GEMINI_API_KEY = 'test-key'
   process.env.GEMINI_MODEL = 'model-a'
@@ -271,4 +275,46 @@ test('CORS: localhost origins are allowed, other websites are not', async () => 
   assert.equal(ok.headers.get('access-control-allow-origin'), 'http://localhost:5173')
   const bad = await fetch(`${urlOf(api)}/api/health`, { headers: { Origin: 'https://evil.example' } })
   assert.equal(bad.headers.get('access-control-allow-origin'), null)
+})
+
+// ---- AI_DISABLED and key styles ----
+test('AI_DISABLED=true skips Gemini and uses the basic parser', async () => {
+  geminiCalls.length = 0
+  geminiBehavior = { 'model-a': aiReply({ amount: 1, payer: 'Juan', category: 'other', description: 'x', participants: ['Juan'] }) }
+  process.env.AI_DISABLED = 'true'
+  const r = await parse('I paid $15 for coffee')
+  const health = await (await fetch(`${urlOf(api)}/api/health`)).json()
+  delete process.env.AI_DISABLED
+  assert.equal(r.body.source, 'basic')
+  assert.equal(geminiCalls.length, 0)
+  assert.equal(health.aiDisabled, true)
+  assert.equal(health.aiActive, false)
+})
+
+test('a secret key in the browser-key variable is refused by the server', async () => {
+  const saved = process.env.VITE_SUPABASE_ANON_KEY
+  process.env.VITE_SUPABASE_ANON_KEY = 'sb_secret_should_not_be_here'
+  const r = await parse('I paid $5 for milk')
+  process.env.VITE_SUPABASE_ANON_KEY = saved
+  assert.equal(r.status, 503)
+})
+
+test('the SDK sends the key in a header and never in the URL', async () => {
+  geminiBehavior = { 'model-a': aiReply({ amount: 2, payer: 'Juan', category: 'other', description: 'x', participants: ['Juan'] }) }
+  geminiCalls.length = 0
+  await parse('I paid $2 for gum')
+  assert.equal(geminiCalls[0].key, 'test-key')
+})
+
+test('request format: JSON output config, schema, and inline image data reach Gemini', async () => {
+  geminiCalls.length = 0
+  geminiBehavior = { 'model-a': aiReply({ items: [{ name: 'Tea', price: 3 }], tax: 0, tip: 0, total: 3 }) }
+  await postReceipt({ mimeType: 'image/png', data: 'QUJD' })
+  const sent = JSON.parse(geminiCalls[0].body)
+  assert.equal(sent.generationConfig.responseMimeType, 'application/json')
+  assert.equal(sent.generationConfig.responseSchema.type, 'OBJECT')
+  const parts = sent.contents[0].parts
+  assert.ok(parts.some((p) => p.inlineData?.mimeType === 'image/png' && p.inlineData?.data === 'QUJD'))
+  assert.ok(parts.some((p) => typeof p.text === 'string'))
+  assert.ok(!geminiCalls[0].url.includes('test-key'), 'key must not be in the URL')
 })

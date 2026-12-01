@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth.jsx'
-import { supabaseConfigured } from '../lib/supabase.js'
+import { supabaseConfigError, supabaseConfigured } from '../lib/supabase.js'
 import { DEMO_MODE, DEMO_NAMES, DEMO_PASSWORD, demoEmail } from '../lib/demoUsers.js'
 
 export default function Login() {
@@ -44,9 +44,10 @@ export default function Login() {
       {!supabaseConfigured && (
         <div className="card error-card">
           <strong>Supabase is not set up yet.</strong>
+          <p>{supabaseConfigError}</p>
           <p>
-            Copy <code>.env.example</code> to <code>.env</code>, fill in the Supabase values, and restart the app. See
-            supabase/README.md.
+            Copy <code>.env.example</code> to <code>.env</code>, fill in the Supabase values, and restart the app. Run{' '}
+            <code>npm run doctor</code> to check them.
           </p>
         </div>
       )}
