@@ -189,3 +189,21 @@ create policy votes_update on votes for update
 
 drop policy if exists votes_delete on votes;
 create policy votes_delete on votes for delete using (user_id = auth.uid());
+
+-- The shared pool can never go below $0, even if a client forgets to check.
+create or replace function enforce_pool_not_negative()
+returns trigger
+language plpgsql
+as $$
+begin
+  if (select coalesce(sum(amount_cents), 0) from pool_ledger where household_id = new.household_id)
+     + new.amount_cents < 0 then
+    raise exception 'The pool balance cannot go below $0';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists pool_not_negative on pool_ledger;
+create trigger pool_not_negative before insert on pool_ledger
+  for each row execute function enforce_pool_not_negative();
