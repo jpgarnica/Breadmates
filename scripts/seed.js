@@ -2,10 +2,11 @@ import 'dotenv/config'
 import { createClient } from '@supabase/supabase-js'
 import { secretKeyProblem } from '../src/lib/keys.js'
 import { splitEvenly } from '../src/lib/money.js'
+import { HOUSEHOLD_NAME, ROOMMATES, roommateEmail } from '../src/lib/roommates.js'
 
-// Change the fictional roommate names here. Emails are built from the name.
-const ROOMMATES = ['Juan', 'Anthony', 'Rania', 'Maya', 'Dev']
-const HOUSEHOLD_NAME = 'Maple Street Apartment'
+// Names come from src/lib/roommates.js, the one place to rename them. The sample data below
+// refers to people by position in that list, so renaming never breaks the seed.
+const [JUAN, ANTHONY, RANIA, MAYA, DEV] = ROOMMATES
 
 const url = process.env.VITE_SUPABASE_URL
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -14,6 +15,11 @@ const reset = process.argv.includes('--reset')
 
 if (!url || !serviceKey || !password || url.includes('your-project')) {
   console.error('Fill in VITE_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and DEMO_PASSWORD in .env first.')
+  process.exit(1)
+}
+
+if (ROOMMATES.length !== 5 || new Set(ROOMMATES.map((n) => n.toLowerCase())).size !== 5) {
+  console.error('src/lib/roommates.js must list exactly 5 different names.')
   process.exit(1)
 }
 
@@ -31,7 +37,7 @@ function check(result, label) {
   return result.data
 }
 
-const emailFor = (name) => `${name.toLowerCase()}@roommates.test`
+const emailFor = roommateEmail
 const dayOffset = (days) => {
   const d = new Date()
   d.setDate(d.getDate() + days)
@@ -108,35 +114,35 @@ async function seedData(householdId, ids) {
     check(await db.from('expense_shares').insert(shares), `shares ${description}`)
   }
 
-  await addExpense({ description: 'Kroger groceries', cents: 8743, payer: 'Maya', category: 'groceries', people: everyone, daysAgo: 12 })
-  await addExpense({ description: 'Electric bill (October)', cents: 13250, payer: 'Juan', category: 'utilities', people: everyone, daysAgo: 10 })
-  await addExpense({ description: 'Internet (Fiber)', cents: 7000, payer: 'Anthony', category: 'utilities', people: everyone, daysAgo: 9 })
-  await addExpense({ description: 'Pizza night', cents: 5640, payer: 'Dev', category: 'dining', people: ['Dev', 'Rania', 'Maya', 'Anthony'], daysAgo: 7 })
-  await addExpense({ description: 'Paper towels and dish soap', cents: 2389, payer: 'Rania', category: 'household', people: everyone, daysAgo: 6 })
-  await addExpense({ description: 'HEB weekly groceries', cents: 11476, payer: 'Anthony', category: 'groceries', people: everyone, daysAgo: 4 })
-  await addExpense({ description: 'Water bill', cents: 4820, payer: 'Rania', category: 'utilities', people: everyone, daysAgo: 3 })
-  await addExpense({ description: 'Taco Tuesday', cents: 4210, payer: 'Juan', category: 'dining', people: ['Juan', 'Maya', 'Dev'], daysAgo: 1 })
+  await addExpense({ description: 'Kroger groceries', cents: 8743, payer: MAYA, category: 'groceries', people: everyone, daysAgo: 12 })
+  await addExpense({ description: 'Electric bill (October)', cents: 13250, payer: JUAN, category: 'utilities', people: everyone, daysAgo: 10 })
+  await addExpense({ description: 'Internet (Fiber)', cents: 7000, payer: ANTHONY, category: 'utilities', people: everyone, daysAgo: 9 })
+  await addExpense({ description: 'Pizza night', cents: 5640, payer: DEV, category: 'dining', people: [DEV, RANIA, MAYA, ANTHONY], daysAgo: 7 })
+  await addExpense({ description: 'Paper towels and dish soap', cents: 2389, payer: RANIA, category: 'household', people: everyone, daysAgo: 6 })
+  await addExpense({ description: 'HEB weekly groceries', cents: 11476, payer: ANTHONY, category: 'groceries', people: everyone, daysAgo: 4 })
+  await addExpense({ description: 'Water bill', cents: 4820, payer: RANIA, category: 'utilities', people: everyone, daysAgo: 3 })
+  await addExpense({ description: 'Taco Tuesday', cents: 4210, payer: JUAN, category: 'dining', people: [JUAN, MAYA, DEV], daysAgo: 1 })
 
   check(
     await db.from('payments').insert([
-      { household_id: householdId, from_user: ids.Dev, to_user: ids.Maya, amount_cents: 2000, created_at: daysAgoIso(5) },
-      { household_id: householdId, from_user: ids.Rania, to_user: ids.Juan, amount_cents: 1500, created_at: daysAgoIso(2) },
+      { household_id: householdId, from_user: ids[DEV], to_user: ids[MAYA], amount_cents: 2000, created_at: daysAgoIso(5) },
+      { household_id: householdId, from_user: ids[RANIA], to_user: ids[JUAN], amount_cents: 1500, created_at: daysAgoIso(2) },
     ]),
     'payments'
   )
 
   check(
     await db.from('shopping_items').insert([
-      { household_id: householdId, name: 'Laundry detergent', added_by: ids.Rania },
-      { household_id: householdId, name: 'Trash bags', added_by: ids.Juan },
-      { household_id: householdId, name: 'Coffee filters', added_by: ids.Maya },
+      { household_id: householdId, name: 'Laundry detergent', added_by: ids[RANIA] },
+      { household_id: householdId, name: 'Trash bags', added_by: ids[JUAN] },
+      { household_id: householdId, name: 'Coffee filters', added_by: ids[MAYA] },
     ]),
     'shopping items'
   )
   check(
     await db.from('pool_ledger').insert([
-      { household_id: householdId, user_id: ids.Maya, amount_cents: 4000, note: 'Contribution (Simulated)' },
-      { household_id: householdId, user_id: ids.Dev, amount_cents: 2000, note: 'Contribution (Simulated)' },
+      { household_id: householdId, user_id: ids[MAYA], amount_cents: 4000, note: 'Contribution (Simulated)' },
+      { household_id: householdId, user_id: ids[DEV], amount_cents: 2000, note: 'Contribution (Simulated)' },
     ]),
     'pool ledger'
   )
@@ -157,26 +163,26 @@ async function seedData(householdId, ids) {
         household_id: householdId,
         question: 'The washing machine is making a loud noise. What should we do?',
         options: ['Fix it ourselves', 'Call maintenance', 'Leave it for now'],
-        created_by: ids.Anthony,
+        created_by: ids[ANTHONY],
       })
       .select('id')
       .single(),
     'poll'
   )
-  check(await db.from('votes').insert({ poll_id: poll.id, user_id: ids.Anthony, option_index: 1 }), 'vote')
+  check(await db.from('votes').insert({ poll_id: poll.id, user_id: ids[ANTHONY], option_index: 1 }), 'vote')
 
   check(
     await db.from('fund_plans').insert([
-      { household_id: householdId, user_id: ids.Maya, amount_cents: 2500, frequency: 'monthly', next_due: dayOffset(5) },
-      { household_id: householdId, user_id: ids.Juan, amount_cents: 1000, frequency: 'weekly', next_due: dayOffset(3) },
+      { household_id: householdId, user_id: ids[MAYA], amount_cents: 2500, frequency: 'monthly', next_due: dayOffset(5) },
+      { household_id: householdId, user_id: ids[JUAN], amount_cents: 1000, frequency: 'weekly', next_due: dayOffset(3) },
     ]),
     'fund plans'
   )
   check(
     await db.from('fund_contributions').insert([
-      { household_id: householdId, user_id: ids.Maya, amount_cents: 2500 },
-      { household_id: householdId, user_id: ids.Juan, amount_cents: 1000 },
-      { household_id: householdId, user_id: ids.Dev, amount_cents: 2000 },
+      { household_id: householdId, user_id: ids[MAYA], amount_cents: 2500 },
+      { household_id: householdId, user_id: ids[JUAN], amount_cents: 1000 },
+      { household_id: householdId, user_id: ids[DEV], amount_cents: 2000 },
     ]),
     'fund contributions'
   )

@@ -6,7 +6,9 @@ import { addExpense, fetchLedger, useAsync } from '../lib/data.js'
 import { formatCents } from '../lib/money.js'
 import { useAuth } from '../lib/auth.jsx'
 
-const EXAMPLE = 'I paid $63 at Kroger, split between me, Anthony, and Rania.'
+import { ROOMMATES } from '../lib/roommates.js'
+
+const EXAMPLE = `I paid $63 at Kroger, split between me, ${ROOMMATES[1]}, and ${ROOMMATES[2]}.`
 
 export default function Expenses() {
   const { household, members, userId, nameOf } = useAuth()
