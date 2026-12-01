@@ -2,7 +2,7 @@
 
 - [x] Step 1: Project setup and CLAUDE.md
 - [x] Step 2: Database schema, seed, and db setup
-- [ ] Step 3: Login and app shell
+- [x] Step 3: Login and app shell
 - [ ] Step 4: Expenses, balances, and settle-up
 - [ ] Step 5: Natural-language expense entry
 - [ ] Step 6: Receipt upload and drag-and-drop assignment
