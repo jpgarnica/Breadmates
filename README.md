@@ -31,16 +31,28 @@ React + Vite, Supabase (Postgres and email/password login), Express, Google Gemi
 
 ## Setup
 
-You need Node.js 20 or newer.
+You need Node.js **22 or newer** (the Supabase and Gemini libraries require it). On a Mac with nothing installed, follow `SETUP_MAC.md` instead.
 
 ```bash
 npm install
 cp .env.example .env
 ```
 
-1. **Supabase.** Follow `supabase/README.md` to create a free project, copy the three keys into `.env`, create the tables, and load the demo data.
-2. **Gemini (optional but recommended).** Create a free key in Google AI Studio and put it in `.env` as `GEMINI_API_KEY`. The model names in `.env` are defaults, so check Google's current free models and change them if needed.
-3. **Create the tables and demo data.**
+1. **Supabase.** Follow `supabase/README.md` to create a free project and copy the URL, the publishable key and the secret key into `.env`. Both the new key style (`sb_publishable_...`, `sb_secret_...`) and the old one (anon, service_role) work.
+2. **Gemini (optional but recommended).** Create a free key in Google AI Studio and put it in `.env` as `GEMINI_API_KEY`.
+3. **Check your settings.** This prints one PASS or FAIL line per check, with a fix for each FAIL. It never prints your keys.
+
+```bash
+npm run doctor
+```
+
+Add `-- --receipt` to also send the sample receipt to Gemini and print what it read:
+
+```bash
+npm run doctor -- --receipt
+```
+
+4. **Create the tables and demo data.**
 
 ```bash
 npm run db:setup
@@ -49,7 +61,7 @@ npm run seed
 
 If `SUPABASE_DB_URL` is empty, `db:setup` tells you to paste `supabase/schema.sql` into the Supabase SQL editor instead.
 
-4. **Start the app.**
+5. **Start the app.**
 
 ```bash
 npm run dev
@@ -61,11 +73,12 @@ Open http://localhost:5173. Click one of the roommate buttons to log in.
 
 | Name | Used by | Notes |
 |------|---------|-------|
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | browser and server | Safe to expose. Anon key only. |
-| `SUPABASE_SERVICE_ROLE_KEY` | seed script only | Never put this in frontend code. |
+| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | browser and server | `VITE_SUPABASE_ANON_KEY` holds the **publishable** key (or the old anon key). Safe for the browser. |
+| `SUPABASE_SERVICE_ROLE_KEY` | seed script and doctor | Holds the **secret** key (or the old service_role key). Never put it in frontend code. |
 | `SUPABASE_DB_URL` | `db:setup` (optional) | Postgres connection string. |
 | `GEMINI_API_KEY` | server only | Free key from Google AI Studio. |
 | `GEMINI_MODEL`, `GEMINI_MODEL_FALLBACK` | server only | Two different free Gemini models. |
+| `AI_DISABLED` | server only | `true` skips Gemini on purpose, to rehearse the fallback. |
 | `DEMO_PASSWORD` | seed script and demo login | Password for the 5 fictional users. |
 | `VITE_DEMO_MODE` | browser | `true` shows one-click login buttons. |
 
@@ -76,6 +89,7 @@ Open http://localhost:5173. Click one of the roommate buttons to log in.
 | Command | What it does |
 |---------|--------------|
 | `npm run dev` | Starts the web app and the API server together. |
+| `npm run doctor` | Checks `.env`, Supabase, the tables, the demo users and Gemini. |
 | `npm test` | Runs the unit and server tests (no keys or network needed). |
 | `npm run build` | Builds the frontend. |
 | `npm run db:setup` | Applies `supabase/schema.sql`. |
@@ -86,8 +100,9 @@ Open http://localhost:5173. Click one of the roommate buttons to log in.
 
 1. Open your Supabase project and make sure it is not paused (free projects pause after about a week of inactivity).
 2. Run `npm run seed:reset`.
-3. Run `npm run dev`, log in once, and try each page.
-4. Follow `DEMO.md`.
+3. Run `npm run doctor`.
+4. Run `npm run dev`, log in once, and try each page.
+5. Follow the checklist and script in `DEMO.md`.
 
 ## Testing
 
@@ -95,7 +110,7 @@ Open http://localhost:5173. Click one of the roommate buttons to log in.
 
 ## Troubleshooting
 
-- **"Supabase is not set up yet" on the login page.** `.env` is missing or still has placeholder values. Restart `npm run dev` after editing it.
+- **"Supabase is not set up yet" on the login page.** `.env` is missing, still has placeholder values, or has the wrong key in the wrong line. The message says which. Run `npm run doctor`, and restart `npm run dev` after editing `.env`.
 - **Badge says "Basic parser: AI unavailable".** The Gemini key is missing, the free quota is used up, or the model name is wrong. The app still works.
 - **Login fails for a demo user.** Run `npm run seed` again, and make sure `DEMO_PASSWORD` has not changed since the last seed.
 - **Everything shows an error right after a break.** Your free Supabase project may be paused. Restore it from the dashboard.

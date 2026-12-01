@@ -2,10 +2,10 @@
 
 ## 1. Create the project
 1. Go to supabase.com, sign in, and create a new project (free plan). Save the database password.
-2. In **Project Settings > API**, copy the project URL, the `anon` key, and the `service_role` key.
+2. In **Project Settings > API Keys**, copy the project URL, the **publishable** key (`sb_publishable_...`) and the **secret** key (`sb_secret_...`). Projects that still use the old style have an `anon` key and a `service_role` key, and those work too.
 3. Copy `.env.example` to `.env` and fill in:
-   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` (server and seed only, never share it)
+   - `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable key, or the old anon key)
+   - `SUPABASE_SERVICE_ROLE_KEY` (the secret key, or the old service_role key. Server and seed only, never share it)
    - `DEMO_PASSWORD` (any password, used for the 5 fictional users)
 
 ## 2. Create the tables
@@ -18,7 +18,13 @@ Pick one:
 npm run db:setup
 ```
 
-The schema is safe to run more than once.
+The schema is safe to run more than once. If the connection fails, use the **Session pooler** connection string, or use Option A.
+
+Then check everything with:
+
+```bash
+npm run doctor
+```
 
 ## 3. Create the demo users and data
 In **Authentication > Providers > Email**, you can leave "Confirm email" on. The seed creates users that are already confirmed.

@@ -47,6 +47,12 @@ const missing = (v) => !v || !v.trim()
 const placeholder = (v) => /^your-|your-project/i.test(v ?? '')
 
 // ---- checks ----
+function checkNode() {
+  const major = Number(process.versions.node.split('.')[0])
+  if (major >= 22) return pass(`Node.js is version 22 or newer (you have ${process.versions.node})`)
+  fail(`Node.js is version 22 or newer (you have ${process.versions.node})`, 'Install the current LTS version from nodejs.org, then open a new Terminal window and run: node -v')
+}
+
 async function checkEnvFile() {
   if (fs.existsSync(new URL('../.env', import.meta.url))) pass('.env file exists')
   else if (!missing(env.VITE_SUPABASE_URL)) pass('Settings found in the environment (there is no .env file)')
@@ -227,6 +233,7 @@ async function checkReceipt() {
 }
 
 console.log('RoomSplit doctor\n')
+checkNode()
 await checkEnvFile()
 checkVariables()
 await checkPublicKey()
