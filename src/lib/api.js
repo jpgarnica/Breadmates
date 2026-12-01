@@ -61,3 +61,20 @@ export async function parseExpenseText(text, members, meId) {
   if (!res.ok) return { source: 'basic', parsed: parseExpenseBasic(text, members, meId) }
   return res.json()
 }
+
+// "Ask AI for a suggestion" on a poll. Falls back to a rule-based message if the server cannot help.
+// Returns { source: 'ai' | 'basic', suggestion }.
+export async function suggestResolution(pollId, fallbackText) {
+  try {
+    const res = await fetch('/api/suggest-resolution', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ pollId }),
+      signal: AbortSignal.timeout(35000),
+    })
+    if (res.ok) return await res.json()
+  } catch {
+    // fall through to the rule-based message
+  }
+  return { source: 'basic', suggestion: fallbackText }
+}

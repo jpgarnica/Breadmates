@@ -8,6 +8,7 @@ import Placeholder from './pages/Placeholder.jsx'
 import Receipts from './pages/Receipts.jsx'
 import Reminders from './pages/Reminders.jsx'
 import Shopping from './pages/Shopping.jsx'
+import Votes from './pages/Votes.jsx'
 
 export default function App() {
   return (
@@ -25,7 +26,7 @@ export default function App() {
         <Route path="/receipts" element={<Receipts />} />
         <Route path="/shopping" element={<Shopping />} />
         <Route path="/reminders" element={<Reminders />} />
-        <Route path="/votes" element={<Placeholder title="Votes" />} />
+        <Route path="/votes" element={<Votes />} />
         <Route path="/fund" element={<Placeholder title="Emergency Fund" />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

@@ -181,11 +181,13 @@ create policy votes_read on votes for select
 drop policy if exists votes_write on votes;
 create policy votes_write on votes for insert
   with check (user_id = auth.uid()
-    and exists (select 1 from polls p where p.id = poll_id and is_household_member(p.household_id)));
+    and exists (select 1 from polls p where p.id = poll_id and p.status = 'open' and is_household_member(p.household_id)));
 
 drop policy if exists votes_update on votes;
 create policy votes_update on votes for update
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid()
+    and exists (select 1 from polls p where p.id = poll_id and p.status = 'open'));
 
 drop policy if exists votes_delete on votes;
 create policy votes_delete on votes for delete using (user_id = auth.uid());

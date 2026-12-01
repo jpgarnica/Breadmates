@@ -4,6 +4,7 @@ import { parseExpense } from './expenseParse.js'
 import { geminiConfigured } from './gemini.js'
 import { HttpError, route } from './http.js'
 import { parseReceipt } from './receiptParse.js'
+import { suggestResolution } from './suggestResolution.js'
 import { authenticate } from './supabaseAuth.js'
 
 export function createApp() {
@@ -37,6 +38,14 @@ export function createApp() {
       if (typeof data !== 'string' || data.length === 0) throw new HttpError(400, 'No image was sent.')
       if (data.length > 7000000) throw new HttpError(400, 'That image is too large. Use one under 5 MB.')
       res.json(await parseReceipt({ mimeType, data }))
+    })
+  )
+
+  app.post(
+    '/api/suggest-resolution',
+    route(async (req, res) => {
+      const { token, members } = await authenticate(req)
+      res.json(await suggestResolution({ pollId: req.body?.pollId, token, memberCount: members.length }))
     })
   )
 

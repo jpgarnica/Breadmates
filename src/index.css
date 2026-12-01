@@ -324,3 +324,15 @@ th.num {
   background: var(--warn-bg);
   color: #7a4b00;
 }
+
+/* Vote bars */
+.bar {
+  height: 0.6rem;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.bar-fill {
+  height: 100%;
+  background: var(--accent);
+}

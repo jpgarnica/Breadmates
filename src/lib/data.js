@@ -176,3 +176,34 @@ export async function markBillPaid(bill, nextDueDate) {
 export async function deleteBill(billId) {
   check(await supabase.from('bills').delete().eq('id', billId), 'Deleting bill')
 }
+
+// ---- Voting ----
+
+export async function fetchPolls(householdId) {
+  const polls = check(
+    await supabase.from('polls').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
+    'Loading polls'
+  )
+  const ids = polls.map((p) => p.id)
+  const votes = ids.length ? check(await supabase.from('votes').select('*').in('poll_id', ids), 'Loading votes') : []
+  return { polls, votes }
+}
+
+export async function createPoll({ householdId, userId, question, options }) {
+  check(await supabase.from('polls').insert({ household_id: householdId, question, options, created_by: userId }), 'Creating poll')
+}
+
+// One vote per person per poll. Voting again changes the vote.
+export async function castVote({ pollId, userId, optionIndex }) {
+  const { error } = await supabase
+    .from('votes')
+    .upsert({ poll_id: pollId, user_id: userId, option_index: optionIndex }, { onConflict: 'poll_id,user_id' })
+  if (error) {
+    if (/row-level security/i.test(error.message)) throw new Error('This poll is closed, so votes can no longer change.')
+    throw new Error(`Saving vote: ${error.message}`)
+  }
+}
+
+export async function closePoll(pollId) {
+  check(await supabase.from('polls').update({ status: 'closed' }).eq('id', pollId), 'Closing poll')
+}

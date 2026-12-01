@@ -34,6 +34,17 @@ before(async () => {
       res.statusCode = ok ? 200 : 401
       return res.end(JSON.stringify(ok ? MEMBERS : []))
     }
+    if (req.url.startsWith('/rest/v1/polls')) {
+      res.statusCode = ok ? 200 : 401
+      const id = new URL(req.url, 'http://x').searchParams.get('id')
+      return res.end(JSON.stringify(ok && id === 'eq.33333333-3333-3333-3333-333333333333'
+        ? [{ question: 'Fix the washer?', options: ['Fix it', 'Call maintenance'], status: 'open' }]
+        : []))
+    }
+    if (req.url.startsWith('/rest/v1/votes')) {
+      res.statusCode = ok ? 200 : 401
+      return res.end(JSON.stringify([{ option_index: 1 }, { option_index: 1 }, { option_index: 0 }]))
+    }
     res.statusCode = 404
     res.end('{}')
   })
@@ -206,4 +217,40 @@ test('receipt: AI failure reports unavailable instead of crashing', async () => 
   const r = await postReceipt({ mimeType: 'image/png', data: 'AAAA' })
   assert.equal(r.status, 200)
   assert.equal(r.body.source, 'unavailable')
+})
+
+// ---- poll suggestion endpoint ----
+const POLL = '33333333-3333-3333-3333-333333333333'
+async function suggest(body, token = 'good') {
+  const res = await fetch(`${urlOf(api)}/api/suggest-resolution`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  })
+  return { status: res.status, body: await res.json() }
+}
+
+test('suggestion: needs login, a valid id, and an existing poll', async () => {
+  geminiCalls.length = 0
+  assert.equal((await suggest({ pollId: POLL }, null)).status, 401)
+  assert.equal((await suggest({ pollId: "x'; drop table polls" })).status, 400)
+  assert.equal((await suggest({})).status, 400)
+  assert.equal((await suggest({ pollId: '55555555-5555-5555-5555-555555555555' })).status, 404)
+  assert.equal(geminiCalls.length, 0)
+})
+
+test('suggestion: AI path returns a short recommendation', async () => {
+  geminiBehavior = { 'model-a': aiReply({ recommendation: 'Call maintenance, since most of you prefer that.' }) }
+  const r = await suggest({ pollId: POLL })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'ai')
+  assert.match(r.body.suggestion, /maintenance/)
+})
+
+test('suggestion: AI failure gives the rule-based message', async () => {
+  geminiBehavior = { 'model-a': { status: 429, body: {} }, 'model-b': { status: 500, body: {} } }
+  const r = await suggest({ pollId: POLL })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'basic')
+  assert.match(r.body.suggestion, /Call maintenance/)
 })
