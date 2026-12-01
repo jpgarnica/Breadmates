@@ -20,7 +20,7 @@
 - [ ] Close every other tab and app. Turn on **Do Not Disturb** so no notifications pop up.
 - [ ] Keep the Terminal window open behind the browser so you can see if the server stops.
 - [ ] Connect to the projector and confirm the screen mirrors before you start.
-- [ ] Have `public/sample-receipt.png` and your backup screenshots handy.
+- [ ] Have `public/sample-receipt.png` and your backup screenshots (`docs/screenshots/`) handy.
 
 **If an AI step falls back**
 The app is built to keep going. The badge changes from **AI** to **Basic parser: AI unavailable**, and the result is still correct. Stay calm and say one sentence:

@@ -16,6 +16,8 @@ An AI-assisted roommate expense manager for a household of 5 fictional roommates
 
 Left out on purpose: autopay, utility usage warnings, and move-out settlement.
 
+Screenshots of every page are in `docs/screenshots/`. How the build went, and what is still untested, is in `ITERATION_LOG.md`.
+
 ## How the AI works
 
 The AI parts are natural-language entry, receipt reading, and the poll suggestion. Each one has a plain, no-AI path that works on its own, and the screen shows a badge saying which path ran ("AI" or "Basic parser: AI unavailable").
