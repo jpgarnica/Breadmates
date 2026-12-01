@@ -207,3 +207,49 @@ export async function castVote({ pollId, userId, optionIndex }) {
 export async function closePoll(pollId) {
   check(await supabase.from('polls').update({ status: 'closed' }).eq('id', pollId), 'Closing poll')
 }
+
+// ---- Emergency fund (all contributions are simulated) ----
+
+export async function fetchFund(householdId) {
+  const household = check(
+    await supabase.from('households').select('id, name, fund_goal_cents').eq('id', householdId).single(),
+    'Loading fund goal'
+  )
+  const plans = check(await supabase.from('fund_plans').select('*').eq('household_id', householdId), 'Loading plans')
+  const contributions = check(
+    await supabase.from('fund_contributions').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
+    'Loading contributions'
+  )
+  return { goalCents: household.fund_goal_cents, plans, contributions }
+}
+
+export async function setFundGoal(householdId, goalCents) {
+  check(await supabase.from('households').update({ fund_goal_cents: goalCents }).eq('id', householdId), 'Saving goal')
+}
+
+export async function savePlan({ householdId, userId, amountCents, frequency, nextDue }) {
+  check(
+    await supabase
+      .from('fund_plans')
+      .upsert({ household_id: householdId, user_id: userId, amount_cents: amountCents, frequency, next_due: nextDue }, { onConflict: 'household_id,user_id' }),
+    'Saving plan'
+  )
+}
+
+export async function removePlan(householdId, userId) {
+  check(await supabase.from('fund_plans').delete().eq('household_id', householdId).eq('user_id', userId), 'Removing plan')
+}
+
+// Records a simulated contribution. If the person has a plan, it moves to the next due date.
+export async function contributeToFund({ householdId, userId, amountCents, plan, nextDue }) {
+  check(
+    await supabase.from('fund_contributions').insert({ household_id: householdId, user_id: userId, amount_cents: amountCents }),
+    'Recording contribution'
+  )
+  if (plan && nextDue) {
+    check(
+      await supabase.from('fund_plans').update({ next_due: nextDue }).eq('household_id', householdId).eq('user_id', userId),
+      'Updating plan'
+    )
+  }
+}
