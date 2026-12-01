@@ -3,6 +3,7 @@ import express from 'express'
 import { parseExpense } from './expenseParse.js'
 import { geminiConfigured } from './gemini.js'
 import { HttpError, route } from './http.js'
+import { parseReceipt } from './receiptParse.js'
 import { authenticate } from './supabaseAuth.js'
 
 export function createApp() {
@@ -22,6 +23,20 @@ export function createApp() {
       if (!text) throw new HttpError(400, 'Type what you paid for first.')
       if (text.length > 500) throw new HttpError(400, 'That message is too long. Keep it under 500 characters.')
       res.json(await parseExpense({ text, members, meId: user.id }))
+    })
+  )
+
+  app.post(
+    '/api/parse-receipt',
+    route(async (req, res) => {
+      await authenticate(req)
+      const { mimeType, data } = req.body ?? {}
+      if (!['image/png', 'image/jpeg', 'image/webp'].includes(mimeType)) {
+        throw new HttpError(400, 'Upload a PNG, JPEG or WebP image.')
+      }
+      if (typeof data !== 'string' || data.length === 0) throw new HttpError(400, 'No image was sent.')
+      if (data.length > 7000000) throw new HttpError(400, 'That image is too large. Use one under 5 MB.')
+      res.json(await parseReceipt({ mimeType, data }))
     })
   )
 

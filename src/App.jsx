@@ -5,6 +5,7 @@ import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Expenses from './pages/Expenses.jsx'
 import Placeholder from './pages/Placeholder.jsx'
+import Receipts from './pages/Receipts.jsx'
 
 export default function App() {
   return (
@@ -19,7 +20,7 @@ export default function App() {
       >
         <Route path="/" element={<Dashboard />} />
         <Route path="/expenses" element={<Expenses />} />
-        <Route path="/receipts" element={<Placeholder title="Receipts" />} />
+        <Route path="/receipts" element={<Receipts />} />
         <Route path="/shopping" element={<Placeholder title="Shopping" />} />
         <Route path="/reminders" element={<Placeholder title="Reminders" />} />
         <Route path="/votes" element={<Placeholder title="Votes" />} />

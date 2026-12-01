@@ -266,3 +266,51 @@ th.num {
   text-align: center;
   color: var(--muted);
 }
+
+/* Receipt assignment */
+.assign-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+}
+.item-card {
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  background: #fff;
+  cursor: grab;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.item-card.unassigned {
+  border-color: #d97706;
+  background: var(--warn-bg);
+}
+.dropzone {
+  border: 2px dashed #64748b;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  background: #f8fafc;
+  min-height: 4.5rem;
+}
+.dropzone.over {
+  border-color: var(--accent);
+  background: #dbeafe;
+}
+.chipbtn {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  border: 2px solid #94a3b8;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+.chipbtn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}

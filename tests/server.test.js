@@ -164,3 +164,46 @@ test('health endpoint never exposes the key', async () => {
   assert.ok(!text.includes('test-key'))
   assert.equal(JSON.parse(text).geminiKeySet, true)
 })
+
+// ---- receipt endpoint ----
+async function postReceipt(body, token = 'good') {
+  const res = await fetch(`${urlOf(api)}/api/parse-receipt`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  })
+  return { status: res.status, body: await res.json() }
+}
+
+test('receipt: needs login and a real image type', async () => {
+  geminiCalls.length = 0
+  assert.equal((await postReceipt({ mimeType: 'image/png', data: 'AAAA' }, null)).status, 401)
+  assert.equal((await postReceipt({ mimeType: 'application/pdf', data: 'AAAA' })).status, 400)
+  assert.equal((await postReceipt({ mimeType: 'image/png', data: '' })).status, 400)
+  assert.equal((await postReceipt({ mimeType: 'image/png', data: 'A'.repeat(7000001) })).status, 400)
+  assert.equal(geminiCalls.length, 0)
+})
+
+test('receipt: AI path returns items in cents', async () => {
+  geminiBehavior = {
+    'model-a': aiReply({
+      merchant: 'Cafe',
+      items: [{ name: 'Latte', price: 4.5 }, { name: 'Muffin', price: 3.25 }],
+      tax: 0.62,
+      tip: 1,
+      total: 9.37,
+    }),
+  }
+  const r = await postReceipt({ mimeType: 'image/png', data: 'AAAA' })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'ai')
+  assert.equal(r.body.parsed.totalCents, 937)
+  assert.equal(r.body.parsed.items.length, 2)
+})
+
+test('receipt: AI failure reports unavailable instead of crashing', async () => {
+  geminiBehavior = { 'model-a': { status: 429, body: {} }, 'model-b': { status: 500, body: {} } }
+  const r = await postReceipt({ mimeType: 'image/png', data: 'AAAA' })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'unavailable')
+})
