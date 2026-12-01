@@ -91,8 +91,12 @@ export default function Expenses() {
                 <span className="badge">Basic parser: AI unavailable</span>
               )}
             </div>
-            {p.amountCents === null && (
-              <div className="alert warn">I could not find an amount. Fill it in below, then save.</div>
+            {!p.amountCents && (
+              <div className="alert warn">
+                {p.amountCents === 0
+                  ? 'The amount is $0, so there is nothing to split. Enter the real amount below.'
+                  : 'I could not find an amount. Fill it in below, then save.'}
+              </div>
             )}
             {p.unknownNames?.length > 0 && (
               <div className="alert warn">

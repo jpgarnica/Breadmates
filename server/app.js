@@ -9,7 +9,8 @@ import { authenticate } from './supabaseAuth.js'
 
 export function createApp() {
   const app = express()
-  app.use(cors())
+  // Only the local Vite dev server (and tools without an Origin header, like tests) may call the API.
+  app.use(cors({ origin: [/^http:\/\/localhost:\d+$/, /^http:\/\/127\.0\.0\.1:\d+$/] }))
   app.use(express.json({ limit: '8mb' }))
 
   app.get('/api/health', (req, res) => {
@@ -51,9 +52,15 @@ export function createApp() {
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
-    const status = err instanceof HttpError ? err.status : 500
-    if (status === 500) console.error(err)
-    res.status(status).json({ error: status === 500 ? 'Something went wrong on the server.' : err.message })
+    let status = err instanceof HttpError ? err.status : 500
+    let message = err.message
+    if (err.type === 'entity.parse.failed') [status, message] = [400, 'The request was not valid JSON.']
+    if (err.type === 'entity.too.large') [status, message] = [413, 'That upload is too large.']
+    if (status === 500) {
+      console.error(err)
+      message = 'Something went wrong on the server.'
+    }
+    res.status(status).json({ error: message })
   })
 
   return app

@@ -254,3 +254,21 @@ test('suggestion: AI failure gives the rule-based message', async () => {
   assert.equal(r.body.source, 'basic')
   assert.match(r.body.suggestion, /Call maintenance/)
 })
+
+// ---- hardening ----
+test('malformed JSON gets a clear 400, not a 500', async () => {
+  const res = await fetch(`${urlOf(api)}/api/parse-expense`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer good' },
+    body: '{not json',
+  })
+  assert.equal(res.status, 400)
+  assert.match((await res.json()).error, /valid JSON/)
+})
+
+test('CORS: localhost origins are allowed, other websites are not', async () => {
+  const ok = await fetch(`${urlOf(api)}/api/health`, { headers: { Origin: 'http://localhost:5173' } })
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'http://localhost:5173')
+  const bad = await fetch(`${urlOf(api)}/api/health`, { headers: { Origin: 'https://evil.example' } })
+  assert.equal(bad.headers.get('access-control-allow-origin'), null)
+})
