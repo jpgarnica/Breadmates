@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase.js'
 
+// Tells every open page that data changed, so lists and totals refresh after a write (for example from the + sheet).
+export const announceChange = () => window.dispatchEvent(new Event('payup:data'))
+
 function check({ data, error }, label) {
   if (error) throw new Error(`${label}: ${error.message}`)
   return data
@@ -54,6 +57,7 @@ export async function addExpense({ householdId, userId, description, amountCents
     await supabase.from('expenses').delete().eq('id', expense.id) // undo the half-saved expense
     throw new Error(`Saving shares: ${error.message}`)
   }
+  announceChange()
   return expense
 }
 
@@ -65,6 +69,7 @@ export async function recordPayment({ householdId, fromUser, toUser, amountCents
       .insert({ household_id: householdId, from_user: fromUser, to_user: toUser, amount_cents: amountCents }),
     'Recording payment'
   )
+  announceChange()
 }
 
 // Small loading hook: const { data, loading, error, reload } = useAsync(fn, deps)
@@ -84,6 +89,12 @@ export function useAsync(fn, deps) {
 
   useEffect(() => {
     run()
+  }, [run])
+
+  // Refresh when another part of the app saves something.
+  useEffect(() => {
+    window.addEventListener('payup:data', run)
+    return () => window.removeEventListener('payup:data', run)
   }, [run])
 
   return { ...state, reload: run }

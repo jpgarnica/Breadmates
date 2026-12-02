@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 // A bottom sheet. It is positioned inside the phone frame (not the whole window), closes on Escape or a tap outside,
 // and puts focus back where it was when it closes.
-export default function Sheet({ open, onClose, label, children }) {
+export default function Sheet({ open, onClose, label, tall = false, children }) {
   const panel = useRef(null)
 
   useEffect(() => {
@@ -21,7 +21,7 @@ export default function Sheet({ open, onClose, label, children }) {
   return (
     <div className="sheet-overlay" onClick={onClose}>
       <div
-        className="sheet"
+        className={`sheet ${tall ? 'tall' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={label}

@@ -1,40 +1,44 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import Avatar from '../components/Avatar.jsx'
 import { ArrowRightIcon, CheckIcon } from '../components/icons.jsx'
-import ReminderBanner from '../components/ReminderBanner.jsx'
 import { NoticeToast } from '../components/Toast.jsx'
-import { Amount, EmptyState, Skeleton } from '../components/ui.jsx'
-import { computeBalances, positionFor, settleUp } from '../lib/balances.js'
-import { fetchLedger, recordPayment, useAsync } from '../lib/data.js'
+import { CategoryIcon, Skeleton } from '../components/ui.jsx'
+import { computeBalances, settleUp } from '../lib/balances.js'
+import { fetchBills, fetchLedger, fetchShopping, recordPayment, useAsync } from '../lib/data.js'
+import { dueText, friendlyDate } from '../lib/dates.js'
+import { myPositionOnExpense } from '../lib/expenseView.js'
 import { formatCents } from '../lib/money.js'
 import { useAuth } from '../lib/auth.jsx'
 
-const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-
 export default function Dashboard() {
   const { household, members, userId, nameOf } = useAuth()
-  const { data, loading, error, reload } = useAsync(() => fetchLedger(household.id), [household.id])
+  const { data, loading, error, reload } = useAsync(
+    async () => {
+      const [ledger, bills, shopping] = await Promise.all([fetchLedger(household.id), fetchBills(household.id), fetchShopping(household.id)])
+      return { ...ledger, bills, shopping: shopping.items }
+    },
+    [household.id]
+  )
   const [busyKey, setBusyKey] = useState('')
-  const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
+  const [actionError, setActionError] = useState('')
 
   if (error) return <div className="alert error">{error}</div>
   if (loading && !data) return <Skeleton rows={4} height={96} />
 
-  const net = computeBalances({
-    memberIds: members.map((m) => m.user_id),
-    expenses: data.expenses,
-    shares: data.shares,
-    payments: data.payments,
-  })
-  const transfers = settleUp(net)
-  const { iOwe, owedToMe } = positionFor(userId, transfers)
+  const net = computeBalances({ memberIds: members.map((m) => m.user_id), expenses: data.expenses, shares: data.shares, payments: data.payments })
   const myNet = net[userId] ?? 0
+  // Only the payments that involve me.
+  const mine = settleUp(net).filter((t) => t.from === userId || t.to === userId)
+  const tone = myNet > 0 ? 'pos' : myNet < 0 ? 'neg' : ''
+  const bills = data.bills.slice(0, 2)
+  const recent = data.expenses.slice(0, 3)
+  const toBuy = data.shopping.filter((i) => !i.bought).length
 
-  async function pay(t) {
+  async function settle(t) {
     const key = `${t.from}-${t.to}`
     setActionError('')
-    setNotice('')
     setBusyKey(key)
     try {
       await recordPayment({ householdId: household.id, fromUser: t.from, toUser: t.to, amountCents: t.cents })
@@ -47,30 +51,10 @@ export default function Dashboard() {
     }
   }
 
-  const recent = [
-    ...data.expenses.map((e) => ({
-      key: `e${e.id}`,
-      at: e.created_at,
-      who: e.paid_by,
-      text: `paid ${formatCents(e.amount_cents)} for ${e.description}`,
-    })),
-    ...data.payments.map((p) => ({
-      key: `p${p.id}`,
-      at: p.created_at,
-      who: p.from_user,
-      text: `paid ${nameOf(p.to_user)} ${formatCents(p.amount_cents)}`,
-    })),
-  ]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, 6)
-
-  const tone = myNet > 0 ? 'pos' : myNet < 0 ? 'neg' : ''
-
   return (
-    <div className="stack">
+    <div className="stack tight">
       <NoticeToast text={notice} />
       <NoticeToast text={actionError} tone="error" />
-      <ReminderBanner />
 
       <div className={`card hero ${myNet > 0 ? 'owed' : myNet < 0 ? 'owe' : ''}`}>
         <div className={`hero-label ${tone}`}>{myNet > 0 ? 'You are owed' : myNet < 0 ? 'You owe' : 'You are all settled up'}</div>
@@ -82,107 +66,86 @@ export default function Dashboard() {
         )}
       </div>
 
-      <div className="section-title">Your payments</div>
-      <div className="card">
-        {iOwe.length === 0 && owedToMe.length === 0 ? (
-          <EmptyState icon={CheckIcon} title="Nothing to pay" hint="You have no open payments with your roommates." />
-        ) : (
+      {mine.length > 0 && (
+        <div className="card compact">
           <div className="list">
-            {iOwe.map((t) => (
-              <div key={`o${t.to}`} className="row-item">
-                <Avatar userId={t.to} size={44} />
-                <div className="row-main">
-                  <div className="row-title">{nameOf(t.to)}</div>
-                  <div className="row-sub">you owe</div>
-                </div>
-                <div className="row-end stack" style={{ gap: 6, alignItems: 'flex-end' }}>
-                  <Amount cents={-t.cents} format={formatCents} negativeLabel="" />
-                  <button type="button" className="btn small primary" disabled={busyKey === `${t.from}-${t.to}`} onClick={() => pay(t)}>
-                    Settle
-                  </button>
-                </div>
-              </div>
-            ))}
-            {owedToMe.map((t) => (
-              <div key={`i${t.from}`} className="row-item">
-                <Avatar userId={t.from} size={44} />
-                <div className="row-main">
-                  <div className="row-title">{nameOf(t.from)}</div>
-                  <div className="row-sub">owes you</div>
-                </div>
-                <Amount cents={t.cents} format={formatCents} positiveLabel="" />
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="section-title">Who pays whom</div>
-      <div className="card">
-        {transfers.length === 0 ? (
-          <EmptyState icon={CheckIcon} title="Everyone is settled up" hint="No payments needed." />
-        ) : (
-          <div className="list">
-            {transfers.map((t) => (
-              <div key={`${t.from}-${t.to}`} className="row-item">
-                <Avatar userId={t.from} size={36} />
-                <ArrowRightIcon size={18} className="chev" style={{ margin: 0 }} />
-                <Avatar userId={t.to} size={36} />
-                <div className="row-main">
-                  <div className="row-title" style={{ fontSize: 16 }}>
-                    {nameOf(t.from)} pays {nameOf(t.to)}
+            {mine.map((t) => {
+              const iPay = t.from === userId
+              const other = iPay ? t.to : t.from
+              return (
+                <div key={`${t.from}-${t.to}`} className="row-item slim">
+                  <Avatar userId={other} size={36} />
+                  <div className="row-main">
+                    <div className="row-title">{nameOf(other)}</div>
+                    <div className="row-sub">{iPay ? 'you owe' : 'owes you'} {formatCents(t.cents)}</div>
                   </div>
+                  {iPay && (
+                    <button type="button" className="btn small primary" disabled={busyKey === `${t.from}-${t.to}`} onClick={() => settle(t)}>
+                      Settle
+                    </button>
+                  )}
                 </div>
-                <span className="money">{formatCents(t.cents)}</span>
-              </div>
-            ))}
+              )
+            })}
           </div>
-        )}
-        <p className="muted small-text">The fewest payments that settle everyone.</p>
-      </div>
-
-      <div className="section-title">Everyone's balance</div>
-      <div className="card">
-        <div className="list">
-          {members.map((m) => {
-            const v = net[m.user_id] ?? 0
-            return (
-              <div key={m.user_id} className="row-item">
-                <Avatar userId={m.user_id} size={44} />
-                <div className="row-main">
-                  <div className="row-title">{m.display_name}</div>
-                </div>
-                {v === 0 ? (
-                  <span className="muted">settled up</span>
-                ) : (
-                  <Amount cents={v} format={formatCents} positiveLabel="is owed" negativeLabel="owes" />
-                )}
-              </div>
-            )
-          })}
         </div>
-      </div>
+      )}
 
-      <div className="section-title">Recent activity</div>
-      <div className="card">
-        {recent.length === 0 ? (
-          <EmptyState title="Nothing yet" hint="Add an expense with the green + button." />
+      <div className="section-head">
+        <span className="section-title">Coming up</span>
+        <Link to="/reminders" className="link-more">See all</Link>
+      </div>
+      <div className="card compact">
+        {bills.length === 0 ? (
+          <div className="muted">No bills coming up.</div>
         ) : (
           <div className="list">
-            {recent.map((r) => (
-              <div key={r.key} className="row-item" style={{ minHeight: 56 }}>
-                <Avatar userId={r.who} size={36} />
+            {bills.map((b) => (
+              <div key={b.id} className="row-item slim">
                 <div className="row-main">
-                  <div style={{ fontWeight: 600 }}>
-                    {nameOf(r.who)} {r.text}
-                  </div>
-                  <div className="row-sub">{shortDate(r.at)}</div>
+                  <div className="row-title">{b.name}</div>
+                  <div className={`row-sub ${dueText(b.due_date).includes('overdue') ? 'neg' : ''}`}>{dueText(b.due_date)}</div>
                 </div>
+                <span className="money">{formatCents(b.amount_cents)}</span>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      <div className="section-head">
+        <span className="section-title">Latest</span>
+        <Link to="/expenses" className="link-more">See all</Link>
+      </div>
+      <div className="card compact">
+        {recent.length === 0 ? (
+          <div className="muted">Nothing yet. Tap the green + to add an expense.</div>
+        ) : (
+          <div className="list">
+            {recent.map((e) => {
+              const pos = myPositionOnExpense(e, data.shares, userId)
+              return (
+                <div key={e.id} className="row-item slim">
+                  <CategoryIcon category={e.category} size={36} />
+                  <div className="row-main">
+                    <div className="row-title">{e.description}</div>
+                    <div className="row-sub">{nameOf(e.paid_by)} · {friendlyDate(e.created_at)}</div>
+                  </div>
+                  <div className="row-end">
+                    <span className="expense-amount">{formatCents(e.amount_cents)}</span>
+                    {pos.kind !== 'none' && <span className={`pos-line ${pos.kind}`}>{pos.kind === 'owe' ? `you owe ${formatCents(pos.cents)}` : `you're owed ${formatCents(pos.cents)}`}</span>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <Link to="/shopping" className="card compact link-row">
+        <span>{toBuy === 0 ? 'Shopping list is empty' : `${toBuy} ${toBuy === 1 ? 'item' : 'items'} on the shopping list`}</span>
+        <ArrowRightIcon size={20} />
+      </Link>
     </div>
   )
 }

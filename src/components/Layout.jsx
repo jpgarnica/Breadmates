@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { APP_NAME } from '../config/app.js'
 import { useAuth } from '../lib/auth.jsx'
 import { DEMO_MODE, DEMO_NAMES, DEMO_PASSWORD, demoEmail } from '../lib/demoUsers.js'
+import AddExpenseSheets from './AddExpenseSheets.jsx'
 import Avatar from './Avatar.jsx'
 import { BellIcon, ChevronIcon, LogoutIcon, PencilIcon, PiggyIcon, ReceiptIcon, ScanIcon, TypeIcon, VoteIcon } from './icons.jsx'
 import Sheet from './Sheet.jsx'
@@ -13,9 +14,9 @@ import { useToast } from './Toast.jsx'
 const MORE_PATHS = ['/reminders', '/votes', '/fund', '/receipts']
 
 const ADD_OPTIONS = [
-  { key: 'type', title: 'Type it', hint: 'Say what you paid in one sentence', Icon: TypeIcon, to: '/expenses', open: 'type' },
+  { key: 'type', title: 'Type it', hint: 'Say what you paid in one sentence', Icon: TypeIcon, to: null, open: 'type' },
   { key: 'scan', title: 'Scan receipt', hint: 'Snap it, then pick who shared what', Icon: ScanIcon, to: '/receipts' },
-  { key: 'manual', title: 'Add manually', hint: 'Fill in the details yourself', Icon: PencilIcon, to: '/expenses', open: 'manual' },
+  { key: 'manual', title: 'Add manually', hint: 'Fill in the details yourself', Icon: PencilIcon, to: null, open: 'manual' },
 ]
 
 // More is for features only. Your profile, switching roommates and logging out live under your avatar.
@@ -45,10 +46,12 @@ export default function Layout() {
     setSheet(null)
     setSwitching(false)
   }
-  const go = (to, open) => {
+  const go = (to) => {
     close()
-    navigate(to, open ? { state: { open } } : undefined)
+    navigate(to)
   }
+  // 'type' and 'manual' open their own sheet right here, so + is the only way to add an expense.
+  const choose = ({ to, open }) => (to ? go(to) : setSheet(open))
 
   async function handleSignOut() {
     close()
@@ -103,8 +106,10 @@ export default function Layout() {
       <Sheet open={sheet === 'add'} onClose={close} label="Add an expense">
         <h2 className="sheet-title">Add an expense</h2>
         <div className="sheet-options">
-          {ADD_OPTIONS.map(({ key, title, hint, Icon, to, open }) => (
-            <button key={key} type="button" className="sheet-option" onClick={() => go(to, open)}>
+          {ADD_OPTIONS.map((opt) => {
+            const { key, title, hint, Icon } = opt
+            return (
+            <button key={key} type="button" className="sheet-option" onClick={() => choose(opt)}>
               <span className="sheet-option-icon">
                 <Icon />
               </span>
@@ -114,9 +119,12 @@ export default function Layout() {
               </span>
               <ChevronIcon className="chev" size={20} />
             </button>
-          ))}
+            )
+          })}
         </div>
       </Sheet>
+
+      <AddExpenseSheets mode={sheet === 'type' || sheet === 'manual' ? sheet : null} onClose={close} />
 
       <Sheet open={sheet === 'more'} onClose={close} label="More">
         <h2 className="sheet-title">More</h2>

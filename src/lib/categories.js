@@ -26,3 +26,14 @@ export function guessCategory(text) {
   }
   return 'other'
 }
+
+// Chart colors per category (match the category icon tints).
+export const CATEGORY_COLORS = {
+  groceries: '#00b844',
+  utilities: '#f0b429',
+  rent: '#3d6bff',
+  dining: '#ff7a45',
+  household: '#8b5cf6',
+  other: '#8a919b',
+}
+export const categoryLabel = (c) => c.charAt(0).toUpperCase() + c.slice(1)

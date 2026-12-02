@@ -1,200 +1,127 @@
-import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import ExpenseForm from '../components/ExpenseForm.jsx'
-import { ListIcon, SparkleIcon } from '../components/icons.jsx'
-import { NoticeToast } from '../components/Toast.jsx'
-import { AvatarStack, CategoryIcon, EmptyState, Skeleton } from '../components/ui.jsx'
-import { parseExpenseText } from '../lib/api.js'
-import { SOURCE_LABELS } from '../lib/categories.js'
-import { addExpense, fetchLedger, useAsync } from '../lib/data.js'
+import { useState } from 'react'
+import DonutChart from '../components/DonutChart.jsx'
+import ExpenseDetail from '../components/ExpenseDetail.jsx'
+import { ListIcon } from '../components/icons.jsx'
+import SegmentedToggle from '../components/SegmentedToggle.jsx'
+import { CategoryIcon, EmptyState, Skeleton } from '../components/ui.jsx'
+import { CATEGORY_COLORS, SOURCE_LABELS, categoryLabel } from '../lib/categories.js'
+import { dayKey, friendlyDate } from '../lib/dates.js'
+import { fetchLedger, useAsync } from '../lib/data.js'
+import { myPositionOnExpense } from '../lib/expenseView.js'
+import { categoryTotals, changeVsLast, monthKeyOf, monthTotal, previousMonthKey } from '../lib/insights.js'
 import { formatCents } from '../lib/money.js'
 import { useAuth } from '../lib/auth.jsx'
-import { ROOMMATES } from '../lib/roommates.js'
 
-const EXAMPLE = `I paid $63 at Kroger, split between me, ${ROOMMATES[1]}, and ${ROOMMATES[2]}.`
-const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+const VIEWS = [
+  { value: 'activity', label: 'Activity' },
+  { value: 'insights', label: 'Insights' },
+]
 
 export default function Expenses() {
-  const { household, members, userId, nameOf } = useAuth()
-  const { data, loading, error, reload } = useAsync(() => fetchLedger(household.id), [household.id])
-  const [adding, setAdding] = useState(false)
-  const location = useLocation()
-  const navigate = useNavigate()
-  const textRef = useRef(null)
-  const formCardRef = useRef(null)
+  const { household, userId, nameOf } = useAuth()
+  const { data, loading, error } = useAsync(() => fetchLedger(household.id), [household.id])
+  const [view, setView] = useState('activity')
+  const [openId, setOpenId] = useState(null)
 
-  // The "+" sheet can open this page ready to type, or with the manual form open.
-  useEffect(() => {
-    const open = location.state?.open
-    if (!open) return
-    if (open === 'manual') setAdding(true)
-    navigate(location.pathname, { replace: true, state: null })
-    setTimeout(() => {
-      if (open === 'type') textRef.current?.focus()
-      else formCardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    }, 60)
-  }, [location, navigate])
-  const [notice, setNotice] = useState('')
-
-  // Natural-language entry
-  const [nlText, setNlText] = useState('')
-  const [nlBusy, setNlBusy] = useState(false)
-  const [nlError, setNlError] = useState('')
-  const [preview, setPreview] = useState(null) // { source, parsed, key }
-
-  async function save(payload, source = 'manual') {
-    await addExpense({ householdId: household.id, userId, source, ...payload })
-    setAdding(false)
-    setPreview(null)
-    setNlText('')
-    setNotice(`Saved "${payload.description}" for ${formatCents(payload.amountCents)}.`)
-    reload()
-  }
-
-  async function readText() {
-    setNlError('')
-    setNotice('')
-    setPreview(null)
-    const text = nlText.trim()
-    if (!text) return setNlError('Type what you paid for first, like: ' + EXAMPLE)
-    setNlBusy(true)
-    try {
-      const result = await parseExpenseText(text, members, userId)
-      setPreview({ ...result, key: Date.now() })
-    } catch (err) {
-      setNlError(err.message)
-    } finally {
-      setNlBusy(false)
-    }
-  }
-
-  const sharesFor = (expenseId) => (data?.shares ?? []).filter((s) => s.expense_id === expenseId)
-  const p = preview?.parsed
+  const expenses = data?.expenses ?? []
+  const shares = data?.shares ?? []
+  const opened = expenses.find((e) => e.id === openId) ?? null
 
   return (
-    <div className="stack">
-      <NoticeToast text={notice} />
-      <div className="page-head">
-        <h1>Expenses</h1>
-        {!adding && (
-          <button type="button" className="btn small primary" onClick={() => setAdding(true)}>
-            Add expense
-          </button>
-        )}
-      </div>
-
-      <div className="card nl-box">
-        <h2>Type it the way you would text it</h2>
-        <textarea
-          ref={textRef}
-          value={nlText}
-          onChange={(e) => setNlText(e.target.value)}
-          maxLength={500}
-          placeholder={EXAMPLE}
-          aria-label="Describe the expense"
-        />
-        <div className="row wrap">
-          <button type="button" className="btn primary" onClick={readText} disabled={nlBusy}>
-            <SparkleIcon size={20} />
-            {nlBusy ? 'Reading…' : 'Read it'}
-          </button>
-          <button type="button" className="btn ghost small" onClick={() => setNlText(EXAMPLE)} disabled={nlBusy}>
-            Use example
-          </button>
-        </div>
-        {nlError && <div className="alert error">{nlError}</div>}
-
-        {preview && (
-          <div className="stack">
-            <div className="row wrap">
-              <strong>Check and confirm</strong>
-              {preview.source === 'ai' ? (
-                <span className="badge ai">
-                  <SparkleIcon size={14} /> AI
-                </span>
-              ) : (
-                <span className="badge">
-                  <SparkleIcon size={14} /> Basic parser: AI unavailable
-                </span>
-              )}
-            </div>
-            {!p.amountCents && (
-              <div className="alert warn">
-                {p.amountCents === 0
-                  ? 'The amount is $0, so there is nothing to split. Enter the real amount below.'
-                  : 'I could not find an amount. Fill it in below, then save.'}
-              </div>
-            )}
-            {p.unknownNames?.length > 0 && (
-              <div className="alert warn">
-                {p.unknownNames.join(', ')} {p.unknownNames.length === 1 ? 'is' : 'are'} not in this household, so{' '}
-                {p.unknownNames.length === 1 ? 'they were' : 'they were'} left out of the split.
-              </div>
-            )}
-            {p.note && <div className="muted">{p.note}</div>}
-            <ExpenseForm
-              key={preview.key}
-              members={members}
-              meId={userId}
-              initial={{
-                description: p.description,
-                amountText: p.amountCents ? (p.amountCents / 100).toFixed(2) : '',
-                paidBy: p.paidBy,
-                category: p.category,
-                participantIds: p.participantIds,
-              }}
-              submitLabel="Confirm and save"
-              onSave={(payload) => save(payload, preview.source === 'ai' ? 'nl-ai' : 'nl-basic')}
-              onCancel={() => setPreview(null)}
-            />
-          </div>
-        )}
-      </div>
-
-      {adding && (
-        <div className="card" ref={formCardRef}>
-          <h2>New expense</h2>
-          <ExpenseForm members={members} meId={userId} onSave={(payload) => save(payload)} onCancel={() => setAdding(false)} />
-        </div>
-      )}
+    <div className="stack tight">
+      <h1 className="page-title">Expenses</h1>
+      <SegmentedToggle label="Expenses view" options={VIEWS} value={view} onChange={setView} />
 
       {error && <div className="alert error">{error}</div>}
-      {loading && !data && <Skeleton rows={4} height={72} />}
+      {loading && !data && <Skeleton rows={4} height={64} />}
 
-      {data && (
-        <div className="card">
-          {data.expenses.length === 0 ? (
-            <EmptyState icon={ListIcon} title="No expenses yet" hint="Tap the green + to add the first one." />
-          ) : (
+      {data && view === 'activity' && <Activity expenses={expenses} shares={shares} userId={userId} nameOf={nameOf} onOpen={setOpenId} />}
+      {data && view === 'insights' && <Insights expenses={expenses} />}
+
+      <ExpenseDetail expense={opened} shares={shares} onClose={() => setOpenId(null)} />
+    </div>
+  )
+}
+
+function Activity({ expenses, shares, userId, nameOf, onOpen }) {
+  if (expenses.length === 0) {
+    return (
+      <div className="card">
+        <EmptyState icon={ListIcon} title="No expenses yet" hint="Tap the green + to add the first one." />
+      </div>
+    )
+  }
+  // Group by day, newest day first.
+  const groups = []
+  for (const e of expenses) {
+    const key = dayKey(e.created_at)
+    const last = groups[groups.length - 1]
+    if (last && last.key === key) last.items.push(e)
+    else groups.push({ key, label: friendlyDate(e.created_at), items: [e] })
+  }
+  return (
+    <div className="stack tight">
+      {groups.map((g) => (
+        <section key={g.key}>
+          <div className="day-label">{g.label}</div>
+          <div className="card compact">
             <div className="list">
-              {data.expenses.map((e) => {
+              {g.items.map((e) => {
+                const pos = myPositionOnExpense(e, shares, userId)
                 const label = SOURCE_LABELS[e.source]
-                const people = [...new Set(sharesFor(e.id).map((s) => nameOf(s.user_id)))]
                 return (
-                  <div key={e.id} className="row-item expense-row">
-                    <CategoryIcon category={e.category} />
+                  <button key={e.id} type="button" className="row-item slim row-button" onClick={() => onOpen(e.id)}>
+                    <CategoryIcon category={e.category} size={36} />
                     <div className="row-main">
-                      <div className="row-title">{e.description}</div>
-                      <div className="row-sub">
-                        {nameOf(e.paid_by)} paid · {shortDate(e.created_at)} · {e.category}
+                      <div className="row-title">
+                        {e.description}
+                        {label && <span className="badge ai tiny">{label}</span>}
                       </div>
-                      {label && (
-                        <span className="badge ai" style={{ marginTop: 4 }}>
-                          {label}
-                        </span>
-                      )}
+                      <div className="row-sub">{nameOf(e.paid_by)} paid</div>
                     </div>
                     <div className="row-end">
                       <span className="expense-amount">{formatCents(e.amount_cents)}</span>
-                      <AvatarStack names={people} size={26} max={3} />
+                      {pos.kind !== 'none' && (
+                        <span className={`pos-line ${pos.kind}`}>{pos.kind === 'owe' ? `you owe ${formatCents(pos.cents)}` : `you're owed ${formatCents(pos.cents)}`}</span>
+                      )}
                     </div>
-                  </div>
+                  </button>
                 )
               })}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function Insights({ expenses }) {
+  const key = monthKeyOf(new Date())
+  const total = monthTotal(expenses, key)
+  const rows = categoryTotals(expenses, key)
+  const change = changeVsLast(total, monthTotal(expenses, previousMonthKey(key)))
+  if (total === 0) {
+    return (
+      <div className="card">
+        <EmptyState icon={ListIcon} title="Nothing spent this month" hint="Add an expense and it will show up here." />
+      </div>
+    )
+  }
+  return (
+    <div className="card insights">
+      <DonutChart items={rows} total={total} caption="this month" />
+      {change && <div className={`chip ${change.direction}`}>{change.text}</div>}
+      <ul className="legend">
+        {rows.map((r) => (
+          <li key={r.category}>
+            <span className="dot" style={{ background: CATEGORY_COLORS[r.category] ?? CATEGORY_COLORS.other }} />
+            <span className="legend-name">{categoryLabel(r.category)}</span>
+            <span className="legend-pct muted">{r.pct}%</span>
+            <span className="money">{formatCents(r.cents)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
