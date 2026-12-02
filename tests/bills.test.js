@@ -90,3 +90,19 @@ test('ICS with no bills is still a valid calendar', () => {
   assert.ok(ics.includes('BEGIN:VCALENDAR') && ics.includes('END:VCALENDAR'))
   assert.ok(!ics.includes('VEVENT'))
 })
+
+import { billShares, paidSummary } from '../src/lib/bills.js'
+
+test('billShares splits a bill into cents that add up exactly', () => {
+  const shares = billShares(10000, ['a', 'b', 'c'])
+  assert.equal(Object.values(shares).reduce((x, y) => x + y, 0), 10000)
+  assert.deepEqual(Object.values(shares).sort(), [3333, 3333, 3334])
+  assert.equal(billShares(300000, ['a', 'b', 'c', 'd', 'e']).a, 60000)
+})
+
+test('paidSummary counts only current roommates', () => {
+  const s = paidSummary(['a', 'b', 'gone'], ['a', 'b', 'c', 'd', 'e'])
+  assert.equal(s.text, '2 of 5 paid')
+  assert.equal(s.paidIds.has('a'), true)
+  assert.equal(paidSummary(undefined, ['a']).text, '0 of 1 paid')
+})

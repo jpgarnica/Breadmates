@@ -1,13 +1,16 @@
 import { useState } from 'react'
-import { CalendarIcon } from '../components/icons.jsx'
-import { NoticeToast } from '../components/Toast.jsx'
+import Avatar from '../components/Avatar.jsx'
+import { CalendarIcon, CheckIcon, PlusIcon } from '../components/icons.jsx'
+import Sheet from '../components/Sheet.jsx'
+import { useToast } from '../components/Toast.jsx'
 import { EmptyState, Skeleton } from '../components/ui.jsx'
 import { APP_NAME } from '../config/app.js'
 import { useAuth } from '../lib/auth.jsx'
-import { addBill, deleteBill, fetchBills, markBillPaid, useAsync } from '../lib/data.js'
-import { billStatus, followingDueDate, isValidISODate, todayISO } from '../lib/bills.js'
+import { addBill, deleteBill, fetchBills, markBillSharePaid, useAsync } from '../lib/data.js'
+import { billShares, isValidISODate, paidSummary, todayISO } from '../lib/bills.js'
+import { dueText, friendlyDate } from '../lib/dates.js'
 import { buildICS } from '../lib/ics.js'
-import { formatCents, parseDollarsToCents, splitEvenly } from '../lib/money.js'
+import { formatCents, parseDollarsToCents } from '../lib/money.js'
 
 function downloadFile(filename, text) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }))
@@ -23,28 +26,148 @@ function downloadFile(filename, text) {
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'bill'
 
 export default function Reminders() {
-  const { household, members, userId } = useAuth()
+  const { household, members, userId, nameOf } = useAuth()
+  const toast = useToast()
   const { data: bills, loading, error, reload } = useAsync(() => fetchBills(household.id), [household.id])
-  const today = todayISO()
-
-  const [name, setName] = useState('')
-  const [amountText, setAmountText] = useState('')
-  const [dueDate, setDueDate] = useState(today)
-  const [recurrence, setRecurrence] = useState('monthly')
-  const [formError, setFormError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [rowError, setRowError] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [busyId, setBusyId] = useState('')
 
   if (error) return <div className="alert error">{error}</div>
   if (loading && !bills) return <Skeleton rows={3} height={140} />
 
   const memberIds = members.map((m) => m.user_id)
-  const myShare = (bill) => splitEvenly(bill.amount_cents, memberIds).find((s) => s.userId === userId)?.cents ?? 0
+  const sorted = [...bills].sort((a, b) => a.due_date.localeCompare(b.due_date))
+
+  async function payMine(bill) {
+    setBusyId(bill.id)
+    try {
+      await markBillSharePaid(bill.id, userId)
+      toast.show(`Marked your share of ${bill.name} as paid.`)
+      await reload()
+    } catch (err) {
+      toast.show(err.message, 'error')
+    } finally {
+      setBusyId('')
+    }
+  }
+
+  async function remove(bill) {
+    try {
+      await deleteBill(bill.id)
+      reload()
+    } catch (err) {
+      toast.show(err.message, 'error')
+    }
+  }
+
+  return (
+    <div className="stack tight">
+      <div className="page-head">
+        <h1 className="page-title">Bills</h1>
+        <button type="button" className="btn small primary" onClick={() => setAdding(true)}>
+          <PlusIcon size={18} /> Add bill
+        </button>
+      </div>
+
+      {bills.length === 0 ? (
+        <div className="card">
+          <EmptyState icon={CalendarIcon} title="No bills yet" hint="Add rent or a utility." />
+        </div>
+      ) : (
+        sorted.map((bill) => {
+          const shares = billShares(bill.amount_cents, memberIds)
+          const summary = paidSummary(bill.paidIds, memberIds)
+          const iPaid = summary.paidIds.has(userId)
+          const due = dueText(bill.due_date)
+          return (
+            <div key={bill.id} className={`card bill-poll ${iPaid ? 'mine-paid' : ''}`}>
+              <div className="bp-top">
+                <span className="bp-check" aria-hidden="true">
+                  <CheckIcon size={18} />
+                </span>
+                <span className="bp-name">{bill.name}</span>
+                <span className="bp-count">{summary.text}</span>
+              </div>
+              <div className="bp-people">
+                {members.map((m) => {
+                  const paid = summary.paidIds.has(m.user_id)
+                  const canNudge = !paid && m.user_id !== userId
+                  const face = (
+                    <>
+                      <span className={`bp-face ${paid ? 'paid' : 'unpaid'}`}>
+                        <Avatar userId={m.user_id} size={38} />
+                        {paid && (
+                          <span className="bp-tick" aria-hidden="true">
+                            <CheckIcon size={11} />
+                          </span>
+                        )}
+                      </span>
+                      <span className="bp-first">{m.display_name}</span>
+                    </>
+                  )
+                  return canNudge ? (
+                    <button key={m.user_id} type="button" className="bp-person" aria-label={`${m.display_name} has not paid. Tap to nudge.`} onClick={() => toast.show(`Nudged ${nameOf(m.user_id)} to pay their share of ${bill.name}.`)}>
+                      {face}
+                    </button>
+                  ) : (
+                    <div key={m.user_id} className="bp-person" aria-label={`${m.display_name} ${paid ? 'has paid' : 'has not paid'}`}>
+                      {face}
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="bp-bottom">
+                <div>
+                  <div className="bp-share">Your share {formatCents(shares[userId] ?? 0)}</div>
+                  <div className="muted small-text">
+                    of {formatCents(bill.amount_cents)} · due {friendlyDate(bill.due_date)} ·{' '}
+                    <span className={due.includes('overdue') ? 'neg' : ''}>{due}</span>
+                  </div>
+                </div>
+                {iPaid ? (
+                  <span className="badge ai bp-paid">
+                    <CheckIcon size={14} /> You paid
+                  </span>
+                ) : (
+                  <button type="button" className="btn primary small" disabled={busyId === bill.id} onClick={() => payMine(bill)}>
+                    Mark my share paid
+                  </button>
+                )}
+              </div>
+              <button type="button" className="link-quiet" onClick={() => remove(bill)}>
+                Delete bill
+              </button>
+            </div>
+          )
+        })
+      )}
+
+      {bills.length > 0 && (
+        <div className="cal-line">
+          <button type="button" className="btn small" onClick={() => downloadFile(`${slug(APP_NAME)}-bills.ics`, buildICS(bills))}>
+            <CalendarIcon size={18} /> Add to calendar
+          </button>
+          <span className="muted small-text">Adds your bill due dates to Apple/Google Calendar.</span>
+        </div>
+      )}
+
+      <Sheet open={adding} onClose={() => setAdding(false)} label="Add a bill" tall>
+        {adding && <AddBill householdId={household.id} onDone={() => { setAdding(false); reload() }} toast={toast} />}
+      </Sheet>
+    </div>
+  )
+}
+
+function AddBill({ householdId, onDone, toast }) {
+  const [name, setName] = useState('')
+  const [amountText, setAmountText] = useState('')
+  const [dueDate, setDueDate] = useState(todayISO())
+  const [recurrence, setRecurrence] = useState('monthly')
+  const [formError, setFormError] = useState('')
 
   async function submit(e) {
     e.preventDefault()
     setFormError('')
-    setNotice('')
     const cleanName = name.trim()
     const cents = parseDollarsToCents(amountText)
     if (!cleanName) return setFormError('Give the bill a name, like "Electric".')
@@ -52,128 +175,43 @@ export default function Reminders() {
     if (cents > 10000000) return setFormError('That amount is over $100,000. Check for a typo.')
     if (!isValidISODate(dueDate)) return setFormError('Pick a due date.')
     try {
-      await addBill({ householdId: household.id, name: cleanName, amountCents: cents, dueDate, recurrence })
-      setName('')
-      setAmountText('')
-      setNotice(`Added ${cleanName}.`)
-      reload()
+      await addBill({ householdId, name: cleanName, amountCents: cents, dueDate, recurrence })
+      toast.show(`Added ${cleanName}.`)
+      onDone()
     } catch (err) {
       setFormError(err.message)
     }
   }
 
-  async function paid(bill) {
-    setRowError('')
-    setNotice('')
-    try {
-      const next = followingDueDate(bill.due_date, bill.recurrence)
-      await markBillPaid(bill, next)
-      setNotice(next ? `${bill.name} marked paid. Next due ${next}.` : `${bill.name} marked paid and removed.`)
-      reload()
-    } catch (err) {
-      setRowError(err.message)
-    }
-  }
-
-  async function remove(bill) {
-    setRowError('')
-    try {
-      await deleteBill(bill.id)
-      reload()
-    } catch (err) {
-      setRowError(err.message)
-    }
-  }
-
-  // Soonest due date first.
-  const sorted = [...bills].sort((a, b) => a.due_date.localeCompare(b.due_date))
-
   return (
-    <div className="stack">
-      <NoticeToast text={notice} />
-      <NoticeToast text={rowError} tone="error" />
-      <div className="page-head">
-        <h1>Bills</h1>
-        <button type="button" className="btn small" disabled={!bills.length} onClick={() => downloadFile(`${slug(APP_NAME)}-bills.ics`, buildICS(bills))}>
-          <CalendarIcon size={18} /> Download all (.ics)
-        </button>
+    <form className="stack" onSubmit={submit}>
+      <h2 className="sheet-title">Add a bill</h2>
+      <label>
+        Name
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Electric" />
+      </label>
+      <label>
+        Amount (USD)
+        <input value={amountText} onChange={(e) => setAmountText(e.target.value)} inputMode="decimal" placeholder="135.00" />
+      </label>
+      <div className="two-col">
+        <label>
+          Next due date
+          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+        </label>
+        <label>
+          Repeats
+          <select value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+            <option value="monthly">Monthly</option>
+            <option value="weekly">Weekly</option>
+            <option value="none">One time</option>
+          </select>
+        </label>
       </div>
-
-      {bills.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={CalendarIcon} title="No bills yet" hint="Add rent or a utility below." />
-        </div>
-      ) : (
-        sorted.map((bill) => {
-          const status = billStatus(bill.due_date, today)
-          const following = followingDueDate(bill.due_date, bill.recurrence)
-          return (
-            <div key={bill.id} className={`card bill-card ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`}>
-              <div className="bill-top">
-                <span className="empty-icon" style={{ width: 44, height: 44 }}>
-                  <CalendarIcon size={22} />
-                </span>
-                <div className="row-main">
-                  <div className="row-title">{bill.name}</div>
-                  <div className="row-sub">
-                    Due {bill.due_date} · {bill.recurrence === 'none' ? 'one time' : bill.recurrence}
-                  </div>
-                </div>
-                <div className="row-end">
-                  <div className="bill-amount">{formatCents(bill.amount_cents)}</div>
-                  <div className="row-sub">your share {formatCents(myShare(bill))}</div>
-                </div>
-              </div>
-              <div className="row wrap">
-                <span className={`badge ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`}>{status.label}</span>
-                {following && <span className="muted small-text">then {following}</span>}
-              </div>
-              <div className="bill-actions">
-                <button type="button" className="btn primary small" onClick={() => downloadFile(`${slug(bill.name)}.ics`, buildICS([bill]))}>
-                  <CalendarIcon size={18} /> Add to calendar
-                </button>
-                <button type="button" className="btn small" onClick={() => paid(bill)}>
-                  Mark paid
-                </button>
-                <button type="button" className="btn small ghost danger" onClick={() => remove(bill)}>
-                  Delete
-                </button>
-              </div>
-            </div>
-          )
-        })
-      )}
-      {bills.length > 0 && <p className="muted small-text">Shares assume an equal split between all {members.length} roommates.</p>}
-
-      <div className="section-title">Add a bill</div>
-      <form className="card stack" onSubmit={submit}>
-        <label>
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Electric" />
-        </label>
-        <label>
-          Amount (USD)
-          <input value={amountText} onChange={(e) => setAmountText(e.target.value)} inputMode="decimal" placeholder="135.00" />
-        </label>
-        <div className="two-col">
-          <label>
-            Next due date
-            <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </label>
-          <label>
-            Repeats
-            <select value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
-              <option value="monthly">Monthly</option>
-              <option value="weekly">Weekly</option>
-              <option value="none">One time</option>
-            </select>
-          </label>
-        </div>
-        {formError && <div className="alert error">{formError}</div>}
-        <button className="btn primary big" type="submit">
-          Add bill
-        </button>
-      </form>
-    </div>
+      {formError && <div className="alert error">{formError}</div>}
+      <button className="btn primary big" type="submit">
+        Add bill
+      </button>
+    </form>
   )
 }

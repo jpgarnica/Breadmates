@@ -462,3 +462,26 @@ body {
 .check-circle.tap.done { background: var(--green-500); }
 .check-circle.tap:disabled { cursor: default; }
 .check-circle.tap:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+/* ---- Bills as poll-style cards ---- */
+.bill-poll { gap: var(--space-3); padding: var(--space-4); box-shadow: none; border: 2px solid var(--line); }
+.bill-poll.mine-paid { border-color: var(--green-500); }
+.bp-top { display: flex; align-items: center; gap: var(--space-2); }
+.bp-check { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--green-100); color: var(--green-700); flex: none; }
+.bp-name { flex: 1; font-size: var(--fs-lead); font-weight: 800; }
+.bp-count { font-size: var(--fs-caption); font-weight: 700; color: var(--ink-2); }
+.bp-people { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+.bp-person { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 2px 0; border: 0; background: none; font: inherit; color: inherit; }
+button.bp-person { cursor: pointer; border-radius: var(--radius-sm); }
+button.bp-person:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.bp-face { position: relative; display: grid; }
+.bp-face.unpaid .avatar { opacity: 0.35; }
+.bp-tick { position: absolute; right: -3px; bottom: -3px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--green-500); color: var(--on-green); border: 2px solid var(--surface); }
+.bp-first { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.bp-bottom { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.bp-share { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.bp-paid { white-space: nowrap; }
+.link-quiet { align-self: flex-start; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--ink-3); text-decoration: underline; cursor: pointer; }
+.cal-line { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.bp-bottom .btn { white-space: nowrap; }
+.bp-bottom { flex-wrap: wrap; }

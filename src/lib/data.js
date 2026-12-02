@@ -135,11 +135,27 @@ export async function convertItemToExpense({ householdId, userId, item, descript
 
 // ---- Bills and reminders ----
 
+// Bills, each with `paidIds`: the roommates who have paid their share.
 export async function fetchBills(householdId) {
-  return check(
+  const bills = check(
     await supabase.from('bills').select('*').eq('household_id', householdId).order('due_date', { ascending: true }),
     'Loading bills'
   )
+  if (bills.length === 0) return bills
+  const rows = check(
+    await supabase.from('bill_payments').select('*').in('bill_id', bills.map((b) => b.id)),
+    'Loading who has paid'
+  )
+  return bills.map((b) => ({ ...b, paidIds: rows.filter((r) => r.bill_id === b.id && r.status === 'paid').map((r) => r.user_id) }))
+}
+
+// Records that one roommate has paid their share of a bill (inserts or updates their row).
+export async function markBillSharePaid(billId, userId) {
+  const existing = check(await supabase.from('bill_payments').select('id').eq('bill_id', billId).eq('user_id', userId), 'Checking bill')
+  const paid = { status: 'paid', paid_at: new Date().toISOString() }
+  if (existing.length) check(await supabase.from('bill_payments').update(paid).eq('id', existing[0].id), 'Marking your share paid')
+  else check(await supabase.from('bill_payments').insert({ bill_id: billId, user_id: userId, ...paid }), 'Marking your share paid')
+  announceChange()
 }
 
 export async function addBill({ householdId, name, amountCents, dueDate, recurrence }) {
@@ -149,12 +165,6 @@ export async function addBill({ householdId, name, amountCents, dueDate, recurre
       .insert({ household_id: householdId, name, amount_cents: amountCents, due_date: dueDate, recurrence }),
     'Adding bill'
   )
-}
-
-// Recurring bills move to their next due date. One-time bills are removed.
-export async function markBillPaid(bill, nextDueDate) {
-  if (nextDueDate) check(await supabase.from('bills').update({ due_date: nextDueDate }).eq('id', bill.id), 'Updating bill')
-  else check(await supabase.from('bills').delete().eq('id', bill.id), 'Removing bill')
 }
 
 export async function deleteBill(billId) {

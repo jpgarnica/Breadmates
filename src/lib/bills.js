@@ -52,3 +52,17 @@ export function billStatus(dueDate, today, soonDays = 3) {
 }
 
 export const needsAttention = (dueDate, today) => billStatus(dueDate, today).state !== 'upcoming'
+
+// Each roommate's equal share of a bill, in cents. The shares always add up to the bill. Everyone sorted by id so the extra cent is stable.
+export function billShares(amountCents, memberIds) {
+  const ids = [...memberIds].sort()
+  const base = Math.floor(amountCents / ids.length)
+  const extra = amountCents - base * ids.length
+  return Object.fromEntries(ids.map((id, i) => [id, base + (i < extra ? 1 : 0)]))
+}
+
+// { paid: 3, total: 5, text: '3 of 5 paid', paidIds: Set } counting only current roommates.
+export function paidSummary(paidIds, memberIds) {
+  const set = new Set(memberIds.filter((id) => (paidIds ?? []).includes(id)))
+  return { paid: set.size, total: memberIds.length, text: `${set.size} of ${memberIds.length} paid`, paidIds: set }
+}
