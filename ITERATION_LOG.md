@@ -88,5 +88,68 @@ Unit and server tests passing, as printed at the end of each step: Step 4 had 9,
 
 ## Known issues, not fixed
 
-- On the Emergency Fund page, the "Your recurring contribution" form starts at Monthly and a default date even when you already have a plan, instead of showing your current plan (visible in `docs/screenshots/08-emergency-fund.png`).
-- On Receipts, the drop-zone highlight in `docs/screenshots/04-receipts-drag-and-drop.png` was produced by firing the same drag event the page listens for. A manual mouse drag in the headless browser did not trigger it, although dropping an item by mouse did assign it.
+- (Fixed in version 2, see below.) On the Emergency Fund page, the "Your recurring contribution" form starts at Monthly and a default date even when you already have a plan, instead of showing your current plan (visible in `docs/screenshots/08-emergency-fund.png`).
+- (Replaced in version 2, see below: dragging now uses Pointer Events and the screenshot shows a real touch drag.) On Receipts, the drop-zone highlight in `docs/screenshots/04-receipts-drag-and-drop.png` was produced by firing the same drag event the page listens for. A manual mouse drag in the headless browser did not trigger it, although dropping an item by mouse did assign it.
+
+## Version 2: phone-first, Cash App style look
+
+### What changed and why
+
+The app was redesigned to feel like a phone app, because the class demo is on a laptop at a projector with an optional real phone. It is still the same React and Vite web app. No data logic, routes, server code or `.env` handling was changed.
+
+| Commit | Message |
+|--------|---------|
+| `1f5fa50` | Mobile-first layout and navigation |
+| `f4d161b` | Cash App style restyle |
+| `855ad2a` | Touch drag-and-drop and PWA basics |
+| `177e817` | Phone dev mode and docs |
+
+- **Navigation (first commit):** the top bar and tab list became a bottom tab bar (Home, Expenses, a green **+**, Shopping, More). **+** opens a sheet with **Type it**, **Scan receipt** and **Add manually**. **More** lists Bills and Reminders, Votes, Emergency Fund, Receipts and Log out. Every route path is unchanged. On wide screens the whole app sits in a centered phone-shaped frame about 92% of the window height. On narrow screens there is no frame.
+- **Look (second commit):** a design-token file (`src/styles/tokens.css`), light mode only, one green accent, round pill buttons, big balance numbers, avatars for every roommate, toasts, loading skeletons and empty states. Every page was restyled. Wide tables became rows.
+- **Touch (third commit):** receipt dragging was rebuilt with Pointer Events, because native HTML5 drag-and-drop does not work with a finger. Tapping names under an item stays as the main path. The commit also adds an install manifest, generated icons, iPhone home-screen tags, and no service worker, so a stale cache cannot break the demo.
+- **Phone mode (fourth commit):** `npm run dev:phone` shares the dev server on the local network and prints the address. Docs were updated and the demo script now follows the bottom navigation.
+- **App name:** "PayUp" lives in `src/config/app.js`. The page title, login screen, header, manifest, icons and doc titles follow it. Renaming is one edit plus `npm run icons`, and a test fails if the icons were not regenerated.
+- **Tests:** 85 before, 92 after (5 for the icons and manifest, 1 for the phone address list, 1 for the rename helper).
+
+### Why the web app was kept instead of a native rewrite
+
+- The brief asked to keep React and Vite and not rewrite in React Native.
+- The main demo plan is a browser on a laptop projector, which a native app cannot do without an emulator. A phone-shaped frame in the browser gives the same look on a projector and on a phone.
+- A rewrite would have touched every screen and added a new toolchain with two days left, while the existing app was working and tested.
+- What this gives up: no App Store install, no push notifications, and no offline use. Add to Home Screen gives a full-screen icon, but it still loads from the laptop.
+
+### Problems found while building it, and how each was fixed
+
+| # | How it was found | Problem | Fix |
+|---|------------------|---------|-----|
+| 1 | Observed (browser test) | Opening a bottom sheet moved the whole layout up by about 24px. Focusing the sheet scrolled the phone frame, because `overflow: hidden` can still be scrolled by script. | The sheet is focused with `preventScroll`, and the frame uses `overflow: clip`. A test checks the header does not move when a sheet opens. |
+| 2 | Code review | Each avatar announced the person's name, and the text next to it said it again. | Avatars are decorative (`aria-hidden`). Buttons keep their text or `aria-label`. |
+| 3 | Observed (browser test) | The known version 1 issue: the Emergency Fund recurring form showed Monthly and a default date even when Juan already had a weekly plan. | The form now starts from the current plan, and follows it after a contribution. A test checks amount, frequency and date against the stored plan. |
+| 4 | Observed (touch test) | Grabbing an item near the bottom edge started auto-scroll straight away, so the screen moved under the finger. | Auto-scroll only starts after the finger has moved 8 pixels. |
+
+Two things were found and not fixed:
+
+- **Hot reload through the network address:** when the app is opened at the laptop's network address, Vite's hot-reload WebSocket fails with a 403 in this build environment's browser, while a direct handshake with `curl` succeeds. The cause was not found. It only affects live refresh while editing, and the app itself works. The README says so.
+- **A page at the network address cannot call a backend on `localhost`:** the browser blocks it. A real phone uses the hosted Supabase address, so this does not apply there. The README says `VITE_SUPABASE_URL` must not be `localhost` for phone use.
+
+### Checks run on this version
+
+- **Navigation and layout (69 checks):** frame size and centering, all three **+** paths, the More menu, tap sizes, no sideways scroll on every route, and the tab bar staying fixed.
+- **Full click-through, run twice (65 checks each):** once at 390×844 with touch and once at 1440×900. It covers every page and flow, the contrast of text on solid backgrounds, and the dashboard numbers against an independent calculation.
+- **Dragging and install basics (23 checks):** real touch gestures sent through Chrome's remote protocol. They covered drag by grip, split between people, scrolling by swiping away from the grip, auto-scroll, the manifest and the icons.
+- **`npm run dev:phone`:** reached through the machine's network address (not `localhost`). `/api` worked through Vite's proxy with a phone's `Origin` header, a missing token still got 401, and a phone-sized browser logged in and saved a typed expense (6300 cents). A busy port 5173 stops with a clear message.
+- **Rename:** in a throwaway copy, changing only `APP_NAME` made the icon test fail with "run: npm run icons". After running it, the test passed, the icons used the new letter, and the README, `DEMO.md` and `SETUP_MAC.md` titles changed.
+- The screenshots in `docs/screenshots` were retaken with this version. The expense screenshot shows the "Basic parser" badge because there is no Gemini key here.
+
+### Still untested in version 2
+
+- **Anything on a real phone.** Touch was emulated with Chrome's remote protocol, not a finger.
+- **iPhone Safari** and **Android Chrome.** Only Chromium on a desktop was used.
+- **Real calendar import.** The `.ics` file was only parsed by a Python library.
+- **Add to Home Screen** on iPhone and Android, and the full-screen look afterwards.
+- **The camera.** The file inputs ask for `image/*` and `capture`, but the code only accepts PNG, JPEG and WebP. Whether an iPhone hands over a JPEG instead of a HEIC photo was not checked.
+- **Notches and toolbars.** The safe-area padding and `100dvh` are written in CSS but were never rendered with real insets or a real phone browser toolbar.
+- **The Mac firewall steps,** and whether another phone can reach the laptop on a school or guest Wi-Fi.
+- **Real Supabase and real Gemini**, as in version 1.
+- The contrast check only covers text on solid backgrounds. Screen readers were not used. Only the structure was checked.
+- This log entry is part of the last commit, so that commit is not in the table above.
