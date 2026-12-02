@@ -1,11 +1,11 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
-import { APP_NAME } from './src/config/app.js'
+import { APP_NAME, THEME_COLOR } from './src/config/app.js'
 
-// Replaces %APP_NAME% in index.html with the name from src/config/app.js.
+// Replaces %APP_NAME% and %THEME_COLOR% in index.html with the values from src/config/app.js.
 const appNameInHtml = () => ({
   name: 'app-name-in-html',
-  transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%APP_NAME%', APP_NAME) },
+  transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%APP_NAME%', APP_NAME).replaceAll('%THEME_COLOR%', THEME_COLOR) },
 })
 
 export default defineConfig(({ mode }) => {

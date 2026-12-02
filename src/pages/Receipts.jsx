@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
-import { CameraIcon, TrashIcon, UploadIcon } from '../components/icons.jsx'
+import { CameraIcon, GripIcon, TrashIcon, UploadIcon } from '../components/icons.jsx'
 import { NoticeToast } from '../components/Toast.jsx'
 import { parseReceiptImage } from '../lib/api.js'
 import { useAuth } from '../lib/auth.jsx'
@@ -35,6 +35,8 @@ export default function Receipts() {
   const [paidBy, setPaidBy] = useState(userId)
   const [category, setCategory] = useState('dining')
   const [dragOver, setDragOver] = useState('')
+  const [drag, setDrag] = useState(null) // { itemId, label, x, y } while an item is being dragged
+  const dragRef = useRef(null) // latest pointer position, read by the auto-scroll loop
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
@@ -167,12 +169,58 @@ export default function Receipts() {
     })
   }
 
-  function onDrop(event, personId) {
-    event.preventDefault()
-    setDragOver('')
-    const id = Number(event.dataTransfer.getData('text/plain'))
-    if (items.some((it) => it.id === id)) addPerson(id, personId)
+  // ---- Drag an item onto a person with Pointer Events (works with a mouse and with a finger) ----
+  const zoneAt = (x, y) => {
+    for (const el of document.elementsFromPoint(x, y)) if (el instanceof HTMLElement && el.dataset.zone) return el.dataset.zone
+    return ''
   }
+
+  function startDrag(e, item) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    dragRef.current = { id: item.id, pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY, moved: false }
+    setDrag({ itemId: item.id, label: `${item.name}  ${formatCents(item.cents)}`, x: e.clientX, y: e.clientY })
+  }
+
+  function moveDrag(e) {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+    d.x = e.clientX
+    d.y = e.clientY
+    if (!d.moved && Math.hypot(d.x - d.startX, d.y - d.startY) > 8) d.moved = true // a real drag has begun
+    setDrag((cur) => cur && { ...cur, x: e.clientX, y: e.clientY })
+    setDragOver(zoneAt(e.clientX, e.clientY))
+  }
+
+  function endDrag(e, cancelled = false) {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+    const zone = cancelled ? '' : zoneAt(e.clientX, e.clientY)
+    if (zone && items.some((it) => it.id === d.id)) addPerson(d.id, zone) // dropping on several people splits the item
+    dragRef.current = null
+    setDrag(null)
+    setDragOver('')
+  }
+
+  // Once a drag has really started, holding an item near the top or bottom edge scrolls the screen so every roommate and item can be reached.
+  const dragging = drag !== null
+  useEffect(() => {
+    if (!dragging) return undefined
+    let raf
+    const tick = () => {
+      const d = dragRef.current
+      const screen = document.querySelector('.screen')
+      if (d && d.moved && screen) {
+        const r = screen.getBoundingClientRect()
+        if (d.y < r.top + 80) screen.scrollTop -= 14
+        else if (d.y > r.bottom - 80) screen.scrollTop += 14
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [dragging])
 
   async function save() {
     setSaveError('')
@@ -206,6 +254,11 @@ export default function Receipts() {
   return (
     <div className="stack">
       <NoticeToast text={notice} />
+      {drag && (
+        <div className="drag-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+          {drag.label}
+        </div>
+      )}
       <h1>Receipts</h1>
 
       {!started && (
@@ -339,7 +392,7 @@ export default function Receipts() {
 
           <div className="card stack">
             <h2>Who got what?</h2>
-            <p className="muted">Tap names under an item to share it. Tax and tip are split in proportion.</p>
+            <p className="muted">Tap names under an item to share it. You can also drag an item by its grip onto a person. Tax and tip are split in proportion.</p>
 
             <div className="zones">
               {members.map((m) => {
@@ -348,12 +401,7 @@ export default function Receipts() {
                   <div
                     key={m.user_id}
                     className={`dropzone ${dragOver === m.user_id ? 'over' : ''}`}
-                    onDragOver={(e) => {
-                      e.preventDefault()
-                      setDragOver(m.user_id)
-                    }}
-                    onDragLeave={() => setDragOver('')}
-                    onDrop={(e) => onDrop(e, m.user_id)}
+                    data-zone={m.user_id}
                   >
                     <div className="who-line">
                       <Avatar name={m.display_name} size={32} />
@@ -385,16 +433,24 @@ export default function Receipts() {
                 return (
                   <div
                     key={it.id}
-                    className={`item-card ${people.length === 0 ? 'unassigned' : ''}`}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('text/plain', String(it.id))
-                      e.dataTransfer.effectAllowed = 'copy'
-                    }}
+                    className={`item-card ${people.length === 0 ? 'unassigned' : ''} ${drag?.itemId === it.id ? 'dragging' : ''}`}
                   >
                     <div className="item-head">
                       <span>{it.name}</span>
-                      <span className="item-chip price-chip">{formatCents(it.cents)}</span>
+                      <span className="row">
+                        <span className="item-chip price-chip">{formatCents(it.cents)}</span>
+                        <span
+                          className="drag-handle"
+                          aria-hidden="true"
+                          title="Drag onto a person"
+                          onPointerDown={(e) => startDrag(e, it)}
+                          onPointerMove={moveDrag}
+                          onPointerUp={endDrag}
+                          onPointerCancel={(e) => endDrag(e, true)}
+                        >
+                          <GripIcon size={22} />
+                        </span>
+                      </span>
                     </div>
                     <div className="assign-buttons">
                       {members.map((m) => (
