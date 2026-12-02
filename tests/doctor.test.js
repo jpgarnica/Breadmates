@@ -14,6 +14,7 @@ const DB_PW = 'hunter2hunter2'
 
 let supabase, gemini
 let missingTables = []
+let missingUnit = false
 let geminiBehavior = {}
 
 const listen = (handler) => new Promise((resolve) => { const s = http.createServer(handler); s.listen(0, '127.0.0.1', () => resolve(s)) })
@@ -43,6 +44,7 @@ before(async () => {
       if (m) {
         if (key !== SECRET) return deny()
         if (missingTables.includes(m[1])) { res.statusCode = 404; return res.end('{"code":"PGRST205","message":"Could not find the table"}') }
+        if (m[1] === 'households' && missingUnit && u.searchParams.get('select') === 'unit') { res.statusCode = 400; return res.end('{"code":"42703","message":"column households.unit does not exist"}') }
         if (m[1] === 'households') return res.end('[{"id":"h1"}]')
         if (m[1] === 'members') return res.end(JSON.stringify(ROOMMATES.map((n, i) => ({ user_id: 'u' + i }))))
         return res.end('[]')
@@ -99,7 +101,8 @@ test('everything good: all PASS, exit 0, no secrets printed', async () => {
   assert.match(r.out, /PASS {2}Supabase URL and publishable key work \(publishable key\)/)
   assert.match(r.out, /PASS {2}Supabase secret key works \(secret key\)/)
   assert.match(r.out, /SKIP {2}SUPABASE_DB_URL connects/)
-  assert.match(r.out, /PASS {2}Database tables exist \(12 of 12\)/)
+  assert.match(r.out, /PASS {2}Database tables exist \(14 of 14\)/)
+  assert.match(r.out, /PASS {2}households\.unit column exists/)
   assert.match(r.out, /PASS {2}5 demo users exist/)
   assert.match(r.out, /PASS {2}Demo login works/)
   assert.match(r.out, /PASS {2}Gemini primary model answers \(model-a\)/)
@@ -211,4 +214,21 @@ test('with no .env and no settings, the first line tells you how to create .env'
   assert.match(r.out, /open -e \.env/)
   assert.match(r.out, /FAIL {2}Required variables are filled in/)
   assert.match(r.out, /SKIP {2}Supabase secret key works|FAIL {2}Supabase URL and publishable key work/)
+})
+
+test('an out-of-date schema (no households.unit) is reported with the SQL Editor fix', async () => {
+  missingUnit = true
+  const r = await doctor()
+  missingUnit = false
+  assert.equal(r.code, 1)
+  assert.match(r.out, /FAIL {2}households\.unit column exists/)
+  assert.match(r.out, /paste all of supabase\/schema\.sql/)
+  noSecrets(r.out)
+})
+
+test('doctor also checks the new tables for bill payments and disputes', async () => {
+  missingTables = ['bill_payments', 'expense_disputes']
+  const r = await doctor()
+  missingTables = []
+  assert.match(r.out, /missing: bill_payments, expense_disputes/)
 })

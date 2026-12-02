@@ -45,6 +45,18 @@ const dayOffset = (days) => {
 }
 const daysAgoIso = (days) => new Date(Date.now() - days * 86400000).toISOString()
 
+// A timestamp on a given day of this month (monthsBack 0) or last month (monthsBack 1). The day is limited to the
+// month's length, and for this month to today, so nothing is dated in the future. `seq` keeps same-day rows in order.
+const now = new Date()
+let seq = 0
+function onDay(monthsBack, day) {
+  const last = new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 0).getDate()
+  let d = Math.min(day, last)
+  if (monthsBack === 0) d = Math.min(d, now.getDate())
+  const at = new Date(now.getFullYear(), now.getMonth() - monthsBack, d, 9, ++seq)
+  return new Date(Math.min(at.getTime(), Date.now() - 60000)).toISOString()
+}
+
 // Earlier versions used these roommates and this household. seed:reset removes them and their data.
 const LEGACY_ROOMMATES = ['Maya', 'Dev']
 const LEGACY_HOUSEHOLDS = ['Maple Street Apartment']
@@ -106,7 +118,7 @@ async function seedData(householdId, ids) {
     'members'
   )
 
-  async function addExpense({ description, cents, payer, category, people, daysAgo }) {
+  async function addExpense({ description, cents, payer, category, people, at }) {
     const exp = check(
       await db
         .from('expenses')
@@ -118,7 +130,7 @@ async function seedData(householdId, ids) {
           category,
           source: 'seed',
           created_by: ids[payer],
-          created_at: daysAgoIso(daysAgo),
+          created_at: at,
         })
         .select('id')
         .single(),
@@ -132,14 +144,31 @@ async function seedData(householdId, ids) {
     check(await db.from('expense_shares').insert(shares), `shares ${description}`)
   }
 
-  await addExpense({ description: 'Kroger groceries', cents: 8743, payer: MAAZ, category: 'groceries', people: everyone, daysAgo: 12 })
-  await addExpense({ description: 'Electric bill (October)', cents: 13250, payer: JUAN, category: 'utilities', people: everyone, daysAgo: 10 })
-  await addExpense({ description: 'Internet (Fiber)', cents: 7000, payer: ANTHONY, category: 'utilities', people: everyone, daysAgo: 9 })
-  await addExpense({ description: 'Pizza night', cents: 5640, payer: ABDULLAH, category: 'dining', people: [ABDULLAH, RANIA, MAAZ, ANTHONY], daysAgo: 7 })
-  await addExpense({ description: 'Paper towels and dish soap', cents: 2389, payer: RANIA, category: 'household', people: everyone, daysAgo: 6 })
-  await addExpense({ description: 'HEB weekly groceries', cents: 11476, payer: ANTHONY, category: 'groceries', people: everyone, daysAgo: 4 })
-  await addExpense({ description: 'Water bill', cents: 4820, payer: RANIA, category: 'utilities', people: everyone, daysAgo: 3 })
-  await addExpense({ description: 'Taco Tuesday', cents: 4210, payer: JUAN, category: 'dining', people: [JUAN, MAAZ, ABDULLAH], daysAgo: 1 })
+  // Last month: enough variety (and a rent payment) that "vs last month" has real numbers to compare.
+  const last = (day) => onDay(1, day)
+  await addExpense({ description: 'Rent', cents: 300000, payer: RANIA, category: 'rent', people: everyone, at: last(1) })
+  await addExpense({ description: 'Kroger groceries', cents: 8743, payer: MAAZ, category: 'groceries', people: everyone, at: last(5) })
+  await addExpense({ description: 'Electric bill', cents: 13250, payer: JUAN, category: 'utilities', people: everyone, at: last(8) })
+  await addExpense({ description: 'Internet (Fiber)', cents: 7000, payer: ANTHONY, category: 'utilities', people: everyone, at: last(10) })
+  await addExpense({ description: 'HEB weekly groceries', cents: 11476, payer: ANTHONY, category: 'groceries', people: everyone, at: last(12) })
+  await addExpense({ description: 'Pizza night', cents: 5640, payer: ABDULLAH, category: 'dining', people: [ABDULLAH, RANIA, MAAZ, ANTHONY], at: last(14) })
+  await addExpense({ description: 'Paper towels and dish soap', cents: 2389, payer: RANIA, category: 'household', people: everyone, at: last(16) })
+  await addExpense({ description: 'Costco run', cents: 15650, payer: ABDULLAH, category: 'groceries', people: everyone, at: last(19) })
+  await addExpense({ description: 'Taco Tuesday', cents: 4210, payer: JUAN, category: 'dining', people: [JUAN, MAAZ, ABDULLAH], at: last(22) })
+  await addExpense({ description: 'Cleaning supplies', cents: 3125, payer: MAAZ, category: 'household', people: everyone, at: last(26) })
+
+  // This month, up to today.
+  const thisMonth = (day) => onDay(0, day)
+  await addExpense({ description: 'Rent', cents: 300000, payer: RANIA, category: 'rent', people: everyone, at: thisMonth(1) })
+  await addExpense({ description: 'Electric bill', cents: 14218, payer: JUAN, category: 'utilities', people: everyone, at: thisMonth(1) })
+  await addExpense({ description: 'Internet (Fiber)', cents: 7000, payer: ANTHONY, category: 'utilities', people: everyone, at: thisMonth(1) })
+  await addExpense({ description: 'Water bill', cents: 4820, payer: RANIA, category: 'utilities', people: everyone, at: thisMonth(1) })
+  await addExpense({ description: 'Kroger groceries', cents: 9340, payer: MAAZ, category: 'groceries', people: everyone, at: thisMonth(1) })
+  await addExpense({ description: 'HEB weekly groceries', cents: 11876, payer: ANTHONY, category: 'groceries', people: everyone, at: thisMonth(2) })
+  await addExpense({ description: 'Pizza night', cents: 6420, payer: ABDULLAH, category: 'dining', people: [ABDULLAH, RANIA, MAAZ, ANTHONY], at: thisMonth(2) })
+  await addExpense({ description: 'Paper towels and dish soap', cents: 2389, payer: RANIA, category: 'household', people: everyone, at: thisMonth(2) })
+  await addExpense({ description: 'Trash bags and sponges', cents: 1875, payer: MAAZ, category: 'household', people: everyone, at: thisMonth(3) })
+  await addExpense({ description: 'Taco Tuesday', cents: 4210, payer: JUAN, category: 'dining', people: [JUAN, MAAZ, ABDULLAH], at: thisMonth(3) })
 
   check(
     await db.from('payments').insert([
@@ -165,14 +194,27 @@ async function seedData(householdId, ids) {
     'pool ledger'
   )
 
-  check(
-    await db.from('bills').insert([
-      { household_id: householdId, name: 'Rent', amount_cents: 300000, due_date: dayOffset(2), recurrence: 'monthly' },
-      { household_id: householdId, name: 'Electric', amount_cents: 13500, due_date: dayOffset(-1), recurrence: 'monthly' },
-      { household_id: householdId, name: 'Internet', amount_cents: 7000, due_date: dayOffset(9), recurrence: 'monthly' },
-    ]),
+  const bills = check(
+    await db
+      .from('bills')
+      .insert([
+        { household_id: householdId, name: 'Rent', amount_cents: 300000, due_date: dayOffset(3), recurrence: 'monthly' },
+        { household_id: householdId, name: 'Electric', amount_cents: 13500, due_date: dayOffset(-2), recurrence: 'monthly' },
+        { household_id: householdId, name: 'Internet', amount_cents: 7000, due_date: dayOffset(9), recurrence: 'monthly' },
+      ])
+      .select('id, name'),
     'bills'
   )
+
+  // Who has paid their share of each bill: a mix, so every card shows paid and unpaid roommates.
+  const paidBy = { Rent: [RANIA, JUAN, MAAZ], Electric: [JUAN, ANTHONY], Internet: [ANTHONY, JUAN, RANIA, MAAZ] }
+  const billPayments = bills.flatMap((bill) =>
+    ROOMMATES.map((name) => {
+      const paid = (paidBy[bill.name] ?? []).includes(name)
+      return { bill_id: bill.id, user_id: ids[name], status: paid ? 'paid' : 'unpaid', paid_at: paid ? daysAgoIso(1) : null }
+    })
+  )
+  check(await db.from('bill_payments').insert(billPayments), 'bill payments')
 
   const poll = check(
     await db

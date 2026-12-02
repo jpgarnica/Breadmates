@@ -10,6 +10,9 @@ create table if not exists households (
   created_at timestamptz not null default now()
 );
 
+-- Unit number shown next to the household name (for example 3301).
+alter table households add column if not exists unit text;
+
 create table if not exists members (
   user_id uuid not null references auth.users(id) on delete cascade,
   household_id uuid not null references households(id) on delete cascade,
@@ -209,3 +212,45 @@ $$;
 drop trigger if exists pool_not_negative on pool_ledger;
 create trigger pool_not_negative before insert on pool_ledger
   for each row execute function enforce_pool_not_negative();
+
+-- ---------------------------------------------------------------------------
+-- Who has paid their share of each bill. One row per bill per roommate.
+-- ---------------------------------------------------------------------------
+create table if not exists bill_payments (
+  id uuid primary key default gen_random_uuid(),
+  bill_id uuid not null references bills(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'unpaid' check (status in ('paid','unpaid')),
+  paid_at timestamptz,
+  unique (bill_id, user_id)
+);
+
+-- ---------------------------------------------------------------------------
+-- Disputes on an expense: a reason, an optional note, and the suggestion that was shown.
+-- ---------------------------------------------------------------------------
+create table if not exists expense_disputes (
+  id uuid primary key default gen_random_uuid(),
+  expense_id uuid not null references expenses(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reason text not null check (reason in ('not_mine','wrong_amount','share_off','already_paid')),
+  note text,
+  ai_suggestion text,
+  status text not null default 'open',
+  created_at timestamptz not null default now()
+);
+
+alter table bill_payments enable row level security;
+alter table expense_disputes enable row level security;
+
+-- Only members of the household that owns the bill (or expense) can read and write these rows.
+drop policy if exists bill_payments_household on bill_payments;
+create policy bill_payments_household on bill_payments for all
+  using (exists (select 1 from bills b where b.id = bill_id and is_household_member(b.household_id)))
+  with check (exists (select 1 from bills b where b.id = bill_id and is_household_member(b.household_id)));
+
+drop policy if exists expense_disputes_household on expense_disputes;
+create policy expense_disputes_household on expense_disputes for all
+  using (exists (select 1 from expenses e where e.id = expense_id and is_household_member(e.household_id)))
+  with check (exists (select 1 from expenses e where e.id = expense_id and is_household_member(e.household_id)));
+
+-- Note: pool_ledger and its trigger above stay in the database but the app no longer uses them.

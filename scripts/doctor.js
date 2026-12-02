@@ -17,6 +17,7 @@ const withReceipt = process.argv.includes('--receipt')
 const TABLES = [
   'households', 'members', 'expenses', 'expense_shares', 'payments', 'shopping_items',
   'pool_ledger', 'bills', 'polls', 'votes', 'fund_plans', 'fund_contributions',
+  'bill_payments', 'expense_disputes',
 ]
 
 // ---- never print secrets ----
@@ -142,6 +143,16 @@ async function checkTables() {
   fail(`${label} (could not read: ${other.join(', ')})`, 'Run: npm run db:setup   then run doctor again.')
 }
 
+async function checkUnit() {
+  const label = 'households.unit column exists'
+  if (!admin) return skip(label, 'needs the secret key to work')
+  const { error } = await admin.from('households').select('unit').limit(1)
+  if (error) {
+    return fail(label, 'The database schema is out of date. Open the Supabase SQL Editor, paste all of supabase/schema.sql, and press Run. It is safe to run again.')
+  }
+  pass(label)
+}
+
 let usersFound = false
 async function checkUsers() {
   const label = `${ROOMMATES.length} demo users exist`
@@ -241,6 +252,7 @@ await checkPublicKey()
 await checkSecretKey()
 await checkDbUrl()
 await checkTables()
+await checkUnit()
 await checkUsers()
 await checkHousehold()
 await checkDemoLogin()
