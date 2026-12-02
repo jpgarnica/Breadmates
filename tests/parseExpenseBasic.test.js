@@ -6,8 +6,8 @@ const members = [
   { user_id: 'juan', display_name: 'Juan' },
   { user_id: 'anthony', display_name: 'Anthony' },
   { user_id: 'rania', display_name: 'Rania' },
-  { user_id: 'maya', display_name: 'Maya' },
-  { user_id: 'dev', display_name: 'Dev' },
+  { user_id: 'maaz', display_name: 'Maaz' },
+  { user_id: 'abdullah', display_name: 'Abdullah' },
 ]
 const me = 'juan'
 const ids = (r) => [...r.participantIds].sort()
@@ -23,15 +23,15 @@ test('the Kroger example from the assignment', () => {
 })
 
 test('"split with" includes the payer', () => {
-  const r = parseExpenseBasic('I paid $40.50 for pizza, split with Maya', members, me)
+  const r = parseExpenseBasic('I paid $40.50 for pizza, split with Maaz', members, me)
   assert.equal(r.amountCents, 4050)
   assert.equal(r.category, 'dining')
-  assert.deepEqual(ids(r), ['juan', 'maya'])
+  assert.deepEqual(ids(r), ['juan', 'maaz'])
 })
 
 test('another member as the payer', () => {
-  const r = parseExpenseBasic('Dev paid $120 for the electric bill, everyone shares it', members, me)
-  assert.equal(r.paidBy, 'dev')
+  const r = parseExpenseBasic('Abdullah paid $120 for the electric bill, everyone shares it', members, me)
+  assert.equal(r.paidBy, 'abdullah')
   assert.equal(r.category, 'utilities')
   assert.equal(r.participantIds.length, 5)
 })

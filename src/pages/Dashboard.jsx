@@ -38,7 +38,7 @@ export default function Dashboard() {
     setBusyKey(key)
     try {
       await recordPayment({ householdId: household.id, fromUser: t.from, toUser: t.to, amountCents: t.cents })
-      setNotice(`Recorded a simulated payment of ${formatCents(t.cents)} to ${nameOf(t.to)}. No real money moved.`)
+      setNotice(`Marked ${formatCents(t.cents)} to ${nameOf(t.to)} as settled.`)
       await reload()
     } catch (err) {
       setActionError(err.message)
@@ -58,7 +58,7 @@ export default function Dashboard() {
       key: `p${p.id}`,
       at: p.created_at,
       who: p.from_user,
-      text: `paid ${nameOf(p.to_user)} ${formatCents(p.amount_cents)} (Simulated)`,
+      text: `paid ${nameOf(p.to_user)} ${formatCents(p.amount_cents)}`,
     })),
   ]
     .sort((a, b) => b.at.localeCompare(a.at))
@@ -98,7 +98,7 @@ export default function Dashboard() {
                 <div className="row-end stack" style={{ gap: 6, alignItems: 'flex-end' }}>
                   <Amount cents={-t.cents} format={formatCents} negativeLabel="" />
                   <button type="button" className="btn small primary" disabled={busyKey === `${t.from}-${t.to}`} onClick={() => pay(t)}>
-                    Pay (Simulated)
+                    Settle
                   </button>
                 </div>
               </div>
@@ -138,9 +138,7 @@ export default function Dashboard() {
             ))}
           </div>
         )}
-        <p className="muted small-text">
-          <span className="badge sim">Simulated</span> The fewest payments that settle everyone. Paying here only records it. No real money moves.
-        </p>
+        <p className="muted small-text">The fewest payments that settle everyone.</p>
       </div>
 
       <div className="section-title">Everyone's balance</div>

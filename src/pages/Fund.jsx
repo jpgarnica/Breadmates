@@ -101,7 +101,7 @@ export default function Fund() {
       await contributeToFund({ householdId: household.id, userId, amountCents: cents, plan: myPlan, nextDue })
       setPayText('')
       setNotice(
-        `Added ${formatCents(cents)} to the emergency fund (Simulated). No real money moved.` +
+        `Added ${formatCents(cents)} to the emergency fund.` +
           (nextDue ? ` Your next contribution is due ${nextDue}.` : '')
       )
       reload()
@@ -118,7 +118,6 @@ export default function Fund() {
       <NoticeToast text={notice} />
       <div className="page-head">
         <h1>Emergency Fund</h1>
-        <span className="badge sim">Simulated</span>
       </div>
 
       <div className="card ring-card">
@@ -180,7 +179,7 @@ export default function Fund() {
         </label>
         {payError && <div className="alert error">{payError}</div>}
         <button className="btn primary big" type="submit">
-          Contribute now (Simulated)
+          Contribute now
         </button>
       </form>
 

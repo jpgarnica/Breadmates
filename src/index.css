@@ -1101,3 +1101,19 @@ a:focus-visible {
     transform: none;
   }
 }
+
+/* ---- Avatars: the same size and centering everywhere ---- */
+.avatar {
+  flex: none;
+  min-width: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+.avatar-stack .avatar + .avatar {
+  margin-left: -6px;
+}
+.avatar.faded {
+  opacity: 0.35;
+}

@@ -115,7 +115,7 @@ export async function contributeToPool({ householdId, userId, amountCents }) {
   check(
     await supabase
       .from('pool_ledger')
-      .insert({ household_id: householdId, user_id: userId, amount_cents: amountCents, note: 'Contribution (Simulated)' }),
+      .insert({ household_id: householdId, user_id: userId, amount_cents: amountCents, note: 'Contribution' }),
     'Contributing to the pool'
   )
 }
@@ -140,7 +140,7 @@ export async function markBought({ householdId, userId, item, priceCents, fromPo
       household_id: householdId,
       user_id: userId,
       amount_cents: -priceCents,
-      note: `Bought: ${item.name} (Simulated)`,
+      note: `Bought: ${item.name}`,
     })
     if (error) {
       await supabase.from('shopping_items').update({ bought: false, price_cents: null, bought_by: null, paid_from_pool: false }).eq('id', item.id)

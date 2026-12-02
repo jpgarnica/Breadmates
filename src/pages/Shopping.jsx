@@ -66,7 +66,7 @@ export default function Shopping() {
     try {
       await contributeToPool({ householdId: household.id, userId, amountCents: cents })
       setContribText('')
-      setNotice(`Added ${formatCents(cents)} to the pool (Simulated). No real money moved.`)
+      setNotice(`Added ${formatCents(cents)} to the pool.`)
       reload()
     } catch (err) {
       setContribError(err.message)
@@ -94,7 +94,7 @@ export default function Shopping() {
       setOpenId(null)
       setNotice(
         usePool
-          ? `Bought ${item.name} for ${formatCents(cents)} from the pool (Simulated).`
+          ? `Bought ${item.name} for ${formatCents(cents)} from the pool.`
           : `Marked ${item.name} as bought for ${formatCents(cents)}. Add it under Expenses if you want to split the cost.`
       )
       reload()
@@ -126,7 +126,6 @@ export default function Shopping() {
       <div className="card pool-card">
         <div className="row between">
           <h2>Shared pool</h2>
-          <span className="badge sim">Simulated</span>
         </div>
         <div className="pool-balance">{formatCents(balance)}</div>
         <form className="stack" onSubmit={contribute}>
@@ -247,7 +246,7 @@ export default function Shopping() {
                   </div>
                   <div className="row-sub">
                     {item.bought_by ? nameOf(item.bought_by) : '—'}{' '}
-                    {item.paid_from_pool && <span className="badge sim">From pool (Simulated)</span>}
+                    {item.paid_from_pool && <span className="badge sim">From pool</span>}
                   </div>
                 </div>
                 <span className="money">{formatCents(item.price_cents ?? 0)}</span>

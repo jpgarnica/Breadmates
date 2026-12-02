@@ -12,11 +12,10 @@ export function AuthProvider({ children }) {
 
   const loadProfile = useCallback(async (userId) => {
     setProfileError('')
-    const { data: mine, error } = await supabase
-      .from('members')
-      .select('household_id, households(id, name, fund_goal_cents)')
-      .eq('user_id', userId)
-      .limit(1)
+    const query = (cols) => supabase.from('members').select(`household_id, households(${cols})`).eq('user_id', userId).limit(1)
+    let { data: mine, error } = await query('id, name, unit, fund_goal_cents')
+    // If the database was not updated with the unit column yet, still sign in (without the unit).
+    if (error && /unit/i.test(error.message)) ({ data: mine, error } = await query('id, name, fund_goal_cents'))
     if (error) {
       setProfileError(error.message)
       return

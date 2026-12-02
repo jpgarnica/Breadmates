@@ -33,7 +33,7 @@ In **Authentication > Providers > Email**, you can leave "Confirm email" on. The
 npm run seed
 ```
 
-This creates 5 fictional roommates (Juan, Anthony, Rania, Maya, Dev), one household called "Maple Street Apartment", and starter expenses, bills, a poll, a shopping list, a money pool and an emergency fund.
+This creates 5 fictional roommates (Juan, Anthony, Rania, Maaz, Abdullah), one household called "Comet Common Apartments", and starter expenses, bills, a poll, a shopping list, a money pool and an emergency fund.
 
 Logins look like `juan@roommates.test` with your `DEMO_PASSWORD`.
 

@@ -82,7 +82,7 @@ export default function Login() {
 
         {DEMO_MODE && (
           <div className="stack">
-            <div className="section-title">Demo mode: tap a roommate</div>
+            <div className="section-title">Quick sign in</div>
             <div className="chip-grid">
               {DEMO_NAMES.map((name) => (
                 <button
@@ -97,7 +97,7 @@ export default function Login() {
                 </button>
               ))}
             </div>
-            {!DEMO_PASSWORD && <p className="muted">Set DEMO_PASSWORD in .env to enable one-click login.</p>}
+            {!DEMO_PASSWORD && <p className="muted">Quick sign in is off until the shared password is set in .env (see the README).</p>}
           </div>
         )}
       </div>

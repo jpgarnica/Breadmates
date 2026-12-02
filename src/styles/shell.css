@@ -322,3 +322,59 @@ body {
     animation: none;
   }
 }
+
+/* ---- Header title block, More hints, profile switcher ---- */
+.header-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.house-line {
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--ink-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.menu-text small {
+  font-size: 14px;
+  color: var(--ink-3);
+}
+.chev.open {
+  transform: rotate(90deg);
+}
+.switch-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.switch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 4px 16px 4px 6px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.switch-chip.on {
+  border-color: var(--green-600);
+  background: var(--green-100);
+}
+.switch-chip:disabled {
+  opacity: 0.6;
+}

@@ -24,7 +24,7 @@ export function initialsOf(name) {
 // Decorative: the person's name is always written next to it (or on the button that holds it), so screen readers skip it.
 export default function Avatar({ name, userId, size = 40, ring = false }) {
   const { nameOf } = useAuth()
-  const label = name ?? (userId ? nameOf(userId) : '?')
+  const label = String(name ?? (userId ? nameOf(userId) : '') ?? '').trim() || '?'
   return (
     <span
       className={`avatar ${ring ? 'ring' : ''}`}
