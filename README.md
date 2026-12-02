@@ -4,14 +4,14 @@ An AI-assisted roommate expense manager for a household of 5 fictional roommates
 
 It is a **phone-first web app**. On a phone it fills the screen. On a laptop (for example on a projector) it sits inside a centered phone-shaped frame, so it looks the same everywhere. It is still a normal React and Vite website: nothing to install on a phone.
 
-**Everything is fictional.** All people, receipts and amounts are made up. Payments, the shared pool and the emergency fund are **simulated**: no real money moves, and no real payment service is connected.
+**Everything is fictional.** All people, receipts and amounts are made up. Payments and the emergency fund are **simulated**: no real money moves, and no real payment service is connected.
 
 ## What it does
 
 1. **Expenses and balances.** Add expenses, see who owes whom, and settle up with a simulated payment.
 2. **Natural-language entry.** Type "I paid $63 at Kroger, split between me, Anthony, and Rania" and the app fills in the amount, payer, category and people.
 3. **Receipts.** Upload a receipt, then drag each item to the people who got it. Tax and tip are shared in proportion.
-4. **Shopping list and pool.** A shared list, plus a money pool that can pay for items.
+4. **Shopping list.** A shared "To buy" list. Check items off when bought, then tap **Add as expense** to split the cost. (Design decision: we considered a shared money pool and removed it because it duplicated what expenses already do.)
 5. **Reminders.** Bill due dates with overdue warnings, plus `.ics` files for Apple or Google Calendar.
 6. **Voting.** Roommates vote on household problems. A poll closes when more than half the household agrees.
 7. **Emergency fund.** A goal, recurring contributions per person, and a progress bar.

@@ -183,15 +183,9 @@ async function seedData(householdId, ids) {
       { household_id: householdId, name: 'Laundry detergent', added_by: ids[RANIA] },
       { household_id: householdId, name: 'Trash bags', added_by: ids[JUAN] },
       { household_id: householdId, name: 'Coffee filters', added_by: ids[MAAZ] },
+      { household_id: householdId, name: 'Dish sponges', added_by: ids[ANTHONY], bought: true, bought_by: ids[ANTHONY], price_cents: 645 },
     ]),
     'shopping items'
-  )
-  check(
-    await db.from('pool_ledger').insert([
-      { household_id: householdId, user_id: ids[MAAZ], amount_cents: 4000, note: 'Contribution' },
-      { household_id: householdId, user_id: ids[ABDULLAH], amount_cents: 2000, note: 'Contribution' },
-    ]),
-    'pool ledger'
   )
 
   const bills = check(

@@ -9,7 +9,7 @@ React + Vite + react-router-dom (JavaScript, no TypeScript). Supabase (Postgres 
 1. Households, expenses, balances, simulated settle-up
 2. Natural-language expense entry
 3. Receipt upload with drag-and-drop item assignment
-4. Shared shopping list with a money pool
+4. Shared shopping list (no pool: removed on purpose, expenses cover it)
 5. Due-date reminders plus .ics download
 6. Voting on household problems
 7. Emergency fund with recurring contributions

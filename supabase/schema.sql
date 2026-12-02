@@ -253,4 +253,8 @@ create policy expense_disputes_household on expense_disputes for all
   using (exists (select 1 from expenses e where e.id = expense_id and is_household_member(e.household_id)))
   with check (exists (select 1 from expenses e where e.id = expense_id and is_household_member(e.household_id)));
 
--- Note: pool_ledger and its trigger above stay in the database but the app no longer uses them.
+-- A bought shopping item can be turned into a normal expense. This remembers which one.
+alter table shopping_items add column if not exists expense_id uuid references expenses(id) on delete set null;
+
+-- Note: pool_ledger and its trigger above stay in the database but the app no longer uses them
+-- (we removed the shared pool on purpose: it duplicated what expenses already do).

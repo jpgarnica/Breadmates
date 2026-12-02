@@ -100,18 +100,14 @@ export function useAsync(fn, deps) {
   return { ...state, reload: run }
 }
 
-// ---- Shopping list and money pool (all pool money is simulated) ----
+// ---- Shopping list (no shared pool: we removed it on purpose, expenses already cover shared money) ----
 
 export async function fetchShopping(householdId) {
   const items = check(
     await supabase.from('shopping_items').select('*').eq('household_id', householdId).order('created_at', { ascending: true }),
     'Loading shopping list'
   )
-  const ledger = check(
-    await supabase.from('pool_ledger').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
-    'Loading pool'
-  )
-  return { items, ledger }
+  return { items }
 }
 
 export async function addShoppingItem({ householdId, userId, name }) {
@@ -122,42 +118,19 @@ export async function removeShoppingItem(itemId) {
   check(await supabase.from('shopping_items').delete().eq('id', itemId), 'Removing item')
 }
 
-export async function contributeToPool({ householdId, userId, amountCents }) {
-  check(
-    await supabase
-      .from('pool_ledger')
-      .insert({ household_id: householdId, user_id: userId, amount_cents: amountCents, note: 'Contribution' }),
-    'Contributing to the pool'
-  )
+// Check an item off (bought) or put it back on the list.
+export async function setItemBought(item, bought, userId) {
+  const patch = bought ? { bought: true, bought_by: userId } : { bought: false, bought_by: null, price_cents: null }
+  check(await supabase.from('shopping_items').update(patch).eq('id', item.id), 'Updating item')
+  announceChange()
 }
 
-// Marks an item bought. With fromPool, the price also comes out of the pool.
-// The pool balance is re-read first, and the database refuses a negative balance as a second guard.
-export async function markBought({ householdId, userId, item, priceCents, fromPool }) {
-  if (fromPool) {
-    const rows = check(await supabase.from('pool_ledger').select('amount_cents').eq('household_id', householdId), 'Checking pool')
-    const balance = rows.reduce((sum, r) => sum + r.amount_cents, 0)
-    if (balance < priceCents) throw new Error('POOL_TOO_LOW:' + balance)
-  }
-  check(
-    await supabase
-      .from('shopping_items')
-      .update({ bought: true, price_cents: priceCents, bought_by: userId, paid_from_pool: fromPool })
-      .eq('id', item.id),
-    'Marking bought'
-  )
-  if (fromPool) {
-    const { error } = await supabase.from('pool_ledger').insert({
-      household_id: householdId,
-      user_id: userId,
-      amount_cents: -priceCents,
-      note: `Bought: ${item.name}`,
-    })
-    if (error) {
-      await supabase.from('shopping_items').update({ bought: false, price_cents: null, bought_by: null, paid_from_pool: false }).eq('id', item.id)
-      throw new Error(error.message.includes('below $0') ? 'POOL_TOO_LOW:0' : `Paying from the pool: ${error.message}`)
-    }
-  }
+// Turn a bought item into a normal expense in the shared list, and remember which expense it became.
+export async function convertItemToExpense({ householdId, userId, item, description, amountCents, paidBy, category, shares }) {
+  const expense = await addExpense({ householdId, userId, description, amountCents, paidBy, category, source: 'manual', shares })
+  check(await supabase.from('shopping_items').update({ price_cents: amountCents, expense_id: expense.id }).eq('id', item.id), 'Linking item to its expense')
+  announceChange()
+  return expense
 }
 
 // ---- Bills and reminders ----
