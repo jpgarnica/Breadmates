@@ -218,3 +218,16 @@ These were not in the request. I chose them so the work could continue without q
 - **A real phone, iPhone Safari and Android Chrome.** Touch was emulated.
 - **Real calendar import** of the `.ics` file, and **real camera photos** (HEIC from an iPhone may need a JPEG setting).
 - **Large household sizes:** the layouts assume exactly five roommates.
+
+## Version 3b: seed failed on a real v2 database (fixed)
+
+**What happened.** `npm run seed:reset` on a Supabase project upgraded from v2 failed with `null value in column "bought" of relation "shopping_items" violates not-null constraint`.
+
+**Real cause.** Not a missing default. When the seed sent several shopping rows in one request and only one row had `bought`, Supabase's API (PostgREST) filled `bought` with NULL for the other rows instead of using the column default. My stand-in test server used defaults, so it never showed this.
+
+**Fix.**
+- `scripts/seed.js` now builds every row with one helper per table that sets every column explicitly (ids, timestamps, `bought`, the old `paid_from_pool`, and so on). A column can no longer be left out.
+- `supabase/schema.sql` has an upgrade block at the end: it re-applies every column default, relaxes the old NOT NULL `paid_from_pool` pool column, and adds `unit` and `expense_id` if missing. Safe to run any number of times.
+- `tests/schema.test.js` fails if a future column default is added without its upgrade line.
+
+**How it was tested.** A real local Postgres, a small server that copies PostgREST's insert rule (missing key becomes NULL), a v2 database built from the v2 schema in git with realistic v2 data (old roommates, pool money, a pool purchase), then the v3 schema twice, then the real seed. The old seed reproduced the exact error. The new seed passed on: the upgraded v2 database, a fresh v3 database, and a worst case where every v2 column default had been removed. `npm run doctor` passed on all three, and the app's own writes (shopping, expenses, bills, bill payments, disputes, polls, votes, fund) also passed on them.

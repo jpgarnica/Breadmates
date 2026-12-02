@@ -258,3 +258,50 @@ alter table shopping_items add column if not exists expense_id uuid references e
 
 -- Note: pool_ledger and its trigger above stay in the database but the app no longer uses them
 -- (we removed the shared pool on purpose: it duplicated what expenses already do).
+
+-- ---------------------------------------------------------------------------
+-- Upgrade path from version 2. Safe to run any number of times.
+-- 1. Every column that has a default gets that default set again, so an older table that was created
+--    without one (or with a different one) ends up the same as a fresh install.
+-- 2. The shared pool is gone: its leftover column must never block an insert.
+-- ---------------------------------------------------------------------------
+alter table households alter column id set default gen_random_uuid();
+alter table households alter column fund_goal_cents set default 0;
+alter table households alter column created_at set default now();
+alter table members alter column created_at set default now();
+alter table expenses alter column id set default gen_random_uuid();
+alter table expenses alter column category set default 'other';
+alter table expenses alter column source set default 'manual';
+alter table expenses alter column created_at set default now();
+alter table expense_shares alter column id set default gen_random_uuid();
+alter table payments alter column id set default gen_random_uuid();
+alter table payments alter column created_at set default now();
+alter table shopping_items alter column id set default gen_random_uuid();
+alter table shopping_items alter column bought set default false;
+alter table shopping_items alter column paid_from_pool set default false;
+alter table shopping_items alter column created_at set default now();
+alter table pool_ledger alter column id set default gen_random_uuid();
+alter table pool_ledger alter column created_at set default now();
+alter table bills alter column id set default gen_random_uuid();
+alter table bills alter column recurrence set default 'none';
+alter table bills alter column created_at set default now();
+alter table polls alter column id set default gen_random_uuid();
+alter table polls alter column status set default 'open';
+alter table polls alter column created_at set default now();
+alter table votes alter column created_at set default now();
+alter table fund_contributions alter column id set default gen_random_uuid();
+alter table fund_contributions alter column created_at set default now();
+alter table bill_payments alter column id set default gen_random_uuid();
+alter table bill_payments alter column status set default 'unpaid';
+alter table expense_disputes alter column id set default gen_random_uuid();
+alter table expense_disputes alter column status set default 'open';
+alter table expense_disputes alter column created_at set default now();
+
+-- Version 2 had the pool column paid_from_pool (NOT NULL). Version 3 never writes it, so relax it.
+alter table shopping_items add column if not exists paid_from_pool boolean default false;
+alter table shopping_items alter column paid_from_pool drop not null;
+alter table shopping_items alter column paid_from_pool set default false;
+
+-- Columns added in version 3 (also created above for fresh installs).
+alter table households add column if not exists unit text;
+alter table shopping_items add column if not exists expense_id uuid references expenses(id) on delete set null;

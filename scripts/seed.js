@@ -1,4 +1,5 @@
 import 'dotenv/config'
+import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import { secretKeyProblem } from '../src/lib/keys.js'
 import { splitEvenly } from '../src/lib/money.js'
@@ -57,6 +58,49 @@ function onDay(monthsBack, day) {
   return new Date(Math.min(at.getTime(), Date.now() - 60000)).toISOString()
 }
 
+// ---------------------------------------------------------------------------
+// Row builders. Every insert below sets EVERY column explicitly, including the NOT NULL ones.
+// Why: PostgREST fills any column missing from a row with NULL when it inserts several rows at once
+// (it does not use the column default), so a row that leaves out "bought" fails on a real database.
+// These builders make that impossible: a column can only be left out here, in one place.
+// ---------------------------------------------------------------------------
+const nowIso = () => new Date().toISOString()
+const rows = {
+  household: ({ name, unit, fundGoalCents }) => ({ id: randomUUID(), name, unit, fund_goal_cents: fundGoalCents, created_at: nowIso() }),
+  member: ({ userId, householdId, displayName }) => ({ user_id: userId, household_id: householdId, display_name: displayName, created_at: nowIso() }),
+  expense: ({ householdId, description, cents, paidBy, category, createdAt }) => ({
+    id: randomUUID(),
+    household_id: householdId,
+    description,
+    amount_cents: cents,
+    paid_by: paidBy,
+    category,
+    source: 'seed',
+    created_by: paidBy,
+    created_at: createdAt,
+  }),
+  share: ({ expenseId, userId, cents }) => ({ id: randomUUID(), expense_id: expenseId, user_id: userId, share_cents: cents, item_name: null }),
+  payment: ({ householdId, from, to, cents, createdAt }) => ({ id: randomUUID(), household_id: householdId, from_user: from, to_user: to, amount_cents: cents, created_at: createdAt }),
+  shoppingItem: ({ householdId, name, addedBy, boughtBy = null, priceCents = null }) => ({
+    id: randomUUID(),
+    household_id: householdId,
+    name,
+    added_by: addedBy,
+    bought: boughtBy !== null,
+    price_cents: priceCents,
+    bought_by: boughtBy,
+    paid_from_pool: false, // the shared pool was removed. Old databases still have this NOT NULL column.
+    expense_id: null,
+    created_at: nowIso(),
+  }),
+  bill: ({ householdId, name, cents, dueDate, recurrence }) => ({ id: randomUUID(), household_id: householdId, name, amount_cents: cents, due_date: dueDate, recurrence, created_at: nowIso() }),
+  billPayment: ({ billId, userId, paid }) => ({ id: randomUUID(), bill_id: billId, user_id: userId, status: paid ? 'paid' : 'unpaid', paid_at: paid ? daysAgoIso(1) : null }),
+  poll: ({ householdId, question, options, createdBy }) => ({ id: randomUUID(), household_id: householdId, question, options, status: 'open', created_by: createdBy, created_at: nowIso() }),
+  vote: ({ pollId, userId, optionIndex }) => ({ poll_id: pollId, user_id: userId, option_index: optionIndex, created_at: nowIso() }),
+  fundPlan: ({ householdId, userId, cents, frequency, nextDue }) => ({ household_id: householdId, user_id: userId, amount_cents: cents, frequency, next_due: nextDue }),
+  fundContribution: ({ householdId, userId, cents }) => ({ id: randomUUID(), household_id: householdId, user_id: userId, amount_cents: cents, created_at: nowIso() }),
+}
+
 // Earlier versions used these roommates and this household. seed:reset removes them and their data.
 const LEGACY_ROOMMATES = ['Maya', 'Dev']
 const LEGACY_HOUSEHOLDS = ['Maple Street Apartment']
@@ -103,7 +147,7 @@ async function ensureHousehold() {
     return { id: existing[0].id, fresh: false }
   }
   const row = check(
-    await db.from('households').insert({ name: HOUSEHOLD_NAME, unit: HOUSEHOLD_UNIT, fund_goal_cents: 100000 }).select('id').single(),
+    await db.from('households').insert(rows.household({ name: HOUSEHOLD_NAME, unit: HOUSEHOLD_UNIT, fundGoalCents: 100000 })).select('id').single(),
     'create household'
   )
   return { id: row.id, fresh: true }
@@ -113,7 +157,7 @@ async function seedData(householdId, ids) {
   const everyone = ROOMMATES
   check(
     await db.from('members').upsert(
-      ROOMMATES.map((name) => ({ user_id: ids[name], household_id: householdId, display_name: name }))
+      ROOMMATES.map((name) => rows.member({ userId: ids[name], householdId, displayName: name }))
     ),
     'members'
   )
@@ -122,25 +166,12 @@ async function seedData(householdId, ids) {
     const exp = check(
       await db
         .from('expenses')
-        .insert({
-          household_id: householdId,
-          description,
-          amount_cents: cents,
-          paid_by: ids[payer],
-          category,
-          source: 'seed',
-          created_by: ids[payer],
-          created_at: at,
-        })
+        .insert(rows.expense({ householdId, description, cents, paidBy: ids[payer], category, createdAt: at }))
         .select('id')
         .single(),
       `expense ${description}`
     )
-    const shares = splitEvenly(cents, people.map((n) => ids[n])).map((s) => ({
-      expense_id: exp.id,
-      user_id: s.userId,
-      share_cents: s.cents,
-    }))
+    const shares = splitEvenly(cents, people.map((n) => ids[n])).map((s) => rows.share({ expenseId: exp.id, userId: s.userId, cents: s.cents }))
     check(await db.from('expense_shares').insert(shares), `shares ${description}`)
   }
 
@@ -172,18 +203,18 @@ async function seedData(householdId, ids) {
 
   check(
     await db.from('payments').insert([
-      { household_id: householdId, from_user: ids[ABDULLAH], to_user: ids[MAAZ], amount_cents: 2000, created_at: daysAgoIso(5) },
-      { household_id: householdId, from_user: ids[RANIA], to_user: ids[JUAN], amount_cents: 1500, created_at: daysAgoIso(2) },
+      rows.payment({ householdId, from: ids[ABDULLAH], to: ids[MAAZ], cents: 2000, createdAt: daysAgoIso(5) }),
+      rows.payment({ householdId, from: ids[RANIA], to: ids[JUAN], cents: 1500, createdAt: daysAgoIso(2) }),
     ]),
     'payments'
   )
 
   check(
     await db.from('shopping_items').insert([
-      { household_id: householdId, name: 'Laundry detergent', added_by: ids[RANIA] },
-      { household_id: householdId, name: 'Trash bags', added_by: ids[JUAN] },
-      { household_id: householdId, name: 'Coffee filters', added_by: ids[MAAZ] },
-      { household_id: householdId, name: 'Dish sponges', added_by: ids[ANTHONY], bought: true, bought_by: ids[ANTHONY], price_cents: 645 },
+      rows.shoppingItem({ householdId, name: 'Laundry detergent', addedBy: ids[RANIA] }),
+      rows.shoppingItem({ householdId, name: 'Trash bags', addedBy: ids[JUAN] }),
+      rows.shoppingItem({ householdId, name: 'Coffee filters', addedBy: ids[MAAZ] }),
+      rows.shoppingItem({ householdId, name: 'Dish sponges', addedBy: ids[ANTHONY], boughtBy: ids[ANTHONY], priceCents: 645 }),
     ]),
     'shopping items'
   )
@@ -192,9 +223,9 @@ async function seedData(householdId, ids) {
     await db
       .from('bills')
       .insert([
-        { household_id: householdId, name: 'Rent', amount_cents: 300000, due_date: dayOffset(3), recurrence: 'monthly' },
-        { household_id: householdId, name: 'Electric', amount_cents: 13500, due_date: dayOffset(-2), recurrence: 'monthly' },
-        { household_id: householdId, name: 'Internet', amount_cents: 7000, due_date: dayOffset(9), recurrence: 'monthly' },
+        rows.bill({ householdId, name: 'Rent', cents: 300000, dueDate: dayOffset(3), recurrence: 'monthly' }),
+        rows.bill({ householdId, name: 'Electric', cents: 13500, dueDate: dayOffset(-2), recurrence: 'monthly' }),
+        rows.bill({ householdId, name: 'Internet', cents: 7000, dueDate: dayOffset(9), recurrence: 'monthly' }),
       ])
       .select('id, name'),
     'bills'
@@ -205,7 +236,7 @@ async function seedData(householdId, ids) {
   const billPayments = bills.flatMap((bill) =>
     ROOMMATES.map((name) => {
       const paid = (paidBy[bill.name] ?? []).includes(name)
-      return { bill_id: bill.id, user_id: ids[name], status: paid ? 'paid' : 'unpaid', paid_at: paid ? daysAgoIso(1) : null }
+      return rows.billPayment({ billId: bill.id, userId: ids[name], paid })
     })
   )
   check(await db.from('bill_payments').insert(billPayments), 'bill payments')
@@ -213,30 +244,32 @@ async function seedData(householdId, ids) {
   const poll = check(
     await db
       .from('polls')
-      .insert({
-        household_id: householdId,
-        question: 'The washing machine is making a loud noise. What should we do?',
-        options: ['Fix it ourselves', 'Call maintenance', 'Leave it for now'],
-        created_by: ids[ANTHONY],
-      })
+      .insert(
+        rows.poll({
+          householdId,
+          question: 'The washing machine is making a loud noise. What should we do?',
+          options: ['Fix it ourselves', 'Call maintenance', 'Leave it for now'],
+          createdBy: ids[ANTHONY],
+        })
+      )
       .select('id')
       .single(),
     'poll'
   )
-  check(await db.from('votes').insert({ poll_id: poll.id, user_id: ids[ANTHONY], option_index: 1 }), 'vote')
+  check(await db.from('votes').insert(rows.vote({ pollId: poll.id, userId: ids[ANTHONY], optionIndex: 1 })), 'vote')
 
   check(
     await db.from('fund_plans').insert([
-      { household_id: householdId, user_id: ids[MAAZ], amount_cents: 2500, frequency: 'monthly', next_due: dayOffset(5) },
-      { household_id: householdId, user_id: ids[JUAN], amount_cents: 1000, frequency: 'weekly', next_due: dayOffset(3) },
+      rows.fundPlan({ householdId, userId: ids[MAAZ], cents: 2500, frequency: 'monthly', nextDue: dayOffset(5) }),
+      rows.fundPlan({ householdId, userId: ids[JUAN], cents: 1000, frequency: 'weekly', nextDue: dayOffset(3) }),
     ]),
     'fund plans'
   )
   check(
     await db.from('fund_contributions').insert([
-      { household_id: householdId, user_id: ids[MAAZ], amount_cents: 2500 },
-      { household_id: householdId, user_id: ids[JUAN], amount_cents: 1000 },
-      { household_id: householdId, user_id: ids[ABDULLAH], amount_cents: 2000 },
+      rows.fundContribution({ householdId, userId: ids[MAAZ], cents: 2500 }),
+      rows.fundContribution({ householdId, userId: ids[JUAN], cents: 1000 }),
+      rows.fundContribution({ householdId, userId: ids[ABDULLAH], cents: 2000 }),
     ]),
     'fund contributions'
   )
