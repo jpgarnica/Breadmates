@@ -21,7 +21,7 @@ export function ConfirmBody({ title, body, confirmLabel = 'Delete', busy = false
 // A small rounded sheet: "Delete this expense?" Cancel / Delete. `target` is whatever is about to be deleted (null = closed).
 export default function ConfirmSheet({ target, title, body, confirmLabel, onConfirm, onCancel }) {
   return (
-    <Sheet open={Boolean(target)} onClose={onCancel} label={title}>
+    <Sheet open={Boolean(target)} onClose={onCancel} label={title} top>
       {target && <ConfirmBody title={title} body={body} confirmLabel={confirmLabel} onConfirm={() => onConfirm(target)} onCancel={onCancel} />}
     </Sheet>
   )

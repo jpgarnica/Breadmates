@@ -500,3 +500,19 @@ button.bp-person:focus-visible { outline: 3px solid var(--ink); outline-offset: 
 /* ---- Delete confirmation ---- */
 .confirm-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .btn.danger-fill { background: var(--owe); border-color: var(--owe); color: #fff; }
+
+/* ---- Emergency fund, compact ---- */
+.fund-hero { display: flex; align-items: center; gap: var(--space-4); }
+.ring.small { position: relative; flex: none; width: 150px; height: 150px; }
+.ring.small svg { display: block; }
+.ring.small .ring-pct { font-size: 28px; }
+.fund-side { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; min-width: 0; }
+.fund-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.fund-actions .btn { min-height: 52px; font-size: 16px; padding: 0 var(--space-2); }
+.ring.small svg { transform: none; }
+.screen .hero { padding: var(--space-4) var(--space-5); }
+.screen .hero .hero-num { font-size: 48px; }
+.screen .page { padding-bottom: var(--space-4); }
+.rc-bar { margin-bottom: calc(-1 * var(--space-4)); }
+.sheet-overlay.top { z-index: 60; }
+.card.fund-hero { flex-direction: row; align-items: center; }

@@ -222,7 +222,7 @@ export default function Votes() {
       <NoticeToast text={notice} />
       <ConfirmSheet target={deleting} title="Delete this poll?" body={deleting ? `"${deleting.question}" and its votes will be removed.` : ''} onConfirm={removePoll} onCancel={() => setDeleting(null)} />
       <div className="page-head">
-        <h1>Votes</h1>
+        <h1 className="page-title">Polls</h1>
         <button type="button" className="btn small primary" onClick={() => setCreating((c) => !c)}>
           {creating ? 'Cancel' : 'Start a poll'}
         </button>
