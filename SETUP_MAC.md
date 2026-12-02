@@ -1,4 +1,4 @@
-# Set up RoomSplit on a Mac
+# Set up PayUp on a Mac
 
 This guide assumes nothing is installed. It takes about 20 minutes. Everything in the app is fictional, and payments are simulated.
 
@@ -152,3 +152,7 @@ then start again with `npm run dev`. If the page opens at `localhost:5174` inste
 **"Required variables are filled in" fails but you filled them in.** You may have edited `.env.example` instead of `.env`, or forgotten to save. Run `open -e .env` and check.
 
 **The login buttons are missing.** In `.env`, `VITE_DEMO_MODE` must be `true`. Restart `npm run dev` after changing it.
+
+## Show it on your phone (optional)
+
+Run `npm run dev:phone` instead of `npm run dev`, and open the address it prints on a phone that is on the same Wi-Fi. If your Mac asks whether `node` may accept incoming network connections, click **Allow**. The full steps, including **Add to Home Screen**, are in README.md under "Run on a real phone".

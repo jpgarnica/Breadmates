@@ -92,3 +92,29 @@ test('index.html has the install and iPhone tags, and the app registers no servi
   for (const f of srcFiles) assert.ok(!/serviceWorker/.test(fs.readFileSync(f, 'utf8')), `${f} must not use a service worker`)
   assert.ok(!fs.existsSync(pub('sw.js')) && !fs.existsSync(pub('service-worker.js')))
 })
+
+import { lanUrls } from '../scripts/dev-phone.js'
+
+test('dev:phone lists only real network addresses, with the Vite port', () => {
+  const fake = {
+    lo0: [{ family: 'IPv4', address: '127.0.0.1', internal: true }],
+    en0: [
+      { family: 'IPv6', address: 'fe80::1', internal: false },
+      { family: 'IPv4', address: '192.168.1.42', internal: false },
+    ],
+    utun3: [{ family: 'IPv4', address: '10.8.0.2', internal: false }],
+  }
+  assert.deepEqual(lanUrls(fake), ['http://192.168.1.42:5173', 'http://10.8.0.2:5173'])
+  assert.deepEqual(lanUrls({ lo0: fake.lo0 }), [])
+  assert.deepEqual(lanUrls({ en0: [{ family: 4, address: '172.16.0.9', internal: false }] }, 4000), ['http://172.16.0.9:4000'])
+})
+
+import { renameInText } from '../scripts/lib/rename.js'
+
+test('renaming the app updates the old name in text, whole word only', () => {
+  assert.equal(renameInText('# PayUp\nPayUp is great. PayUps and MyPayUp stay.', 'PayUp', 'Zap'), '# Zap\nZap is great. PayUps and MyPayUp stay.')
+  assert.equal(renameInText('Open PayUp. (PayUp)', 'PayUp', 'A.B'), 'Open A.B. (A.B)')
+  assert.equal(renameInText('same', 'PayUp', 'PayUp'), 'same')
+  assert.equal(renameInText('x', '', 'Zap'), 'x')
+  assert.equal(renameInText('$1 PayUp', 'PayUp', '$&'), '$1 $&', 'special characters in the new name are kept literally')
+})
