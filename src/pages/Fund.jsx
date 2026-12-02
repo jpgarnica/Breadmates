@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import ConfirmSheet from '../components/ConfirmSheet.jsx'
 import Avatar from '../components/Avatar.jsx'
 import { PiggyIcon } from '../components/icons.jsx'
 import { NoticeToast } from '../components/Toast.jsx'
@@ -7,6 +8,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { billStatus, isValidISODate, todayISO } from '../lib/bills.js'
 import { contributeToFund, fetchFund, removePlan, savePlan, setFundGoal, useAsync } from '../lib/data.js'
 import { fundTotal, nextDueAfterContribution, progressPercent, totalsByUser } from '../lib/fund.js'
+import { friendlyDate } from '../lib/dates.js'
 import { formatCents, parseDollarsToCents } from '../lib/money.js'
 import { addDays, addMonths } from '../lib/bills.js'
 
@@ -17,6 +19,7 @@ export default function Fund() {
 
   const [goalText, setGoalText] = useState('')
   const [goalError, setGoalError] = useState('')
+  const [confirm, setConfirm] = useState(null) // 'plan' | 'goal' while waiting for a delete confirmation
   const [planAmount, setPlanAmount] = useState('')
   const [planFreq, setPlanFreq] = useState('monthly')
   const [planDue, setPlanDue] = useState(addMonths(today, 1))
@@ -71,14 +74,26 @@ export default function Fund() {
     if (!isValidISODate(planDue)) return setPlanError('Pick the date of your next contribution.')
     try {
       await savePlan({ householdId: household.id, userId, amountCents: cents, frequency: planFreq, nextDue: planDue })
-      setNotice(`Saved: ${formatCents(cents)} ${planFreq}, next on ${planDue}.`)
+      setNotice(`Saved: ${formatCents(cents)} ${planFreq}, next on ${friendlyDate(planDue)}.`)
       reload()
     } catch (err) {
       setPlanError(err.message)
     }
   }
 
+  async function dropGoal() {
+    setConfirm(null)
+    try {
+      await setFundGoal(household.id, 0)
+      setNotice('The goal was removed.')
+      reload()
+    } catch (err) {
+      setGoalError(err.message)
+    }
+  }
+
   async function dropPlan() {
+    setConfirm(null)
     try {
       await removePlan(household.id, userId)
       setNotice('Your recurring contribution was removed.')
@@ -102,7 +117,7 @@ export default function Fund() {
       setPayText('')
       setNotice(
         `Added ${formatCents(cents)} to the emergency fund.` +
-          (nextDue ? ` Your next contribution is due ${nextDue}.` : '')
+          (nextDue ? ` Your next contribution is due ${friendlyDate(nextDue)}.` : '')
       )
       reload()
     } catch (err) {
@@ -116,6 +131,13 @@ export default function Fund() {
   return (
     <div className="stack">
       <NoticeToast text={notice} />
+      <ConfirmSheet
+        target={confirm}
+        title={confirm === 'goal' ? 'Delete the goal?' : 'Delete your plan?'}
+        body={confirm === 'goal' ? 'The savings goal will be cleared. Contributions stay.' : 'Your recurring contribution will be removed. Past contributions stay.'}
+        onConfirm={() => (confirm === 'goal' ? dropGoal() : dropPlan())}
+        onCancel={() => setConfirm(null)}
+      />
       <div className="page-head">
         <h1>Emergency Fund</h1>
       </div>
@@ -157,6 +179,11 @@ export default function Fund() {
           <button className="btn" type="submit">
             Save goal
           </button>
+          {data.goalCents > 0 && (
+            <button className="btn ghost danger" type="button" onClick={() => setConfirm('goal')}>
+              Delete goal
+            </button>
+          )}
         </form>
         {goalError && <div className="alert error" style={{ width: '100%' }}>{goalError}</div>}
       </div>
@@ -187,7 +214,7 @@ export default function Fund() {
       <form className="card stack" onSubmit={submitPlan}>
         {myPlan ? (
           <div className="alert ok">
-            Now: {formatCents(myPlan.amount_cents)} {myPlan.frequency}, next on {myPlan.next_due} (
+            Now: {formatCents(myPlan.amount_cents)} {myPlan.frequency}, next on {friendlyDate(myPlan.next_due)} (
             {billStatus(myPlan.next_due, today).label.toLowerCase()})
           </div>
         ) : (
@@ -221,7 +248,7 @@ export default function Fund() {
           {myPlan ? 'Update plan' : 'Save plan'}
         </button>
         {myPlan && (
-          <button className="btn ghost danger" type="button" onClick={dropPlan}>
+          <button className="btn ghost danger" type="button" onClick={() => setConfirm('plan')}>
             Remove plan
           </button>
         )}
@@ -239,7 +266,7 @@ export default function Fund() {
                 <div className="row-main">
                   <div className="row-title">{m.display_name}</div>
                   <div className="row-sub">
-                    {plan ? `${formatCents(plan.amount_cents)} ${plan.frequency} · next ${plan.next_due}` : 'No plan yet'}
+                    {plan ? `${formatCents(plan.amount_cents)} ${plan.frequency} · next ${friendlyDate(plan.next_due)}` : 'No plan yet'}
                   </div>
                   {status && (
                     <span className={`badge ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`} style={{ marginTop: 4 }}>
@@ -265,7 +292,7 @@ export default function Fund() {
                 <Avatar userId={c.user_id} size={36} />
                 <div className="row-main">
                   <div style={{ fontWeight: 600 }}>{nameOf(c.user_id)}</div>
-                  <div className="row-sub">{new Date(c.created_at).toLocaleDateString()}</div>
+                  <div className="row-sub">{friendlyDate(c.created_at)}</div>
                 </div>
                 <span className="money pos">+{formatCents(c.amount_cents)}</span>
               </div>

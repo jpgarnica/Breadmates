@@ -26,6 +26,11 @@ export async function fetchLedger(householdId) {
   return { expenses, shares, payments, disputes }
 }
 
+export async function deleteExpense(expenseId) {
+  check(await supabase.from('expenses').delete().eq('id', expenseId), 'Deleting expense')
+  announceChange()
+}
+
 // Saves a dispute: the reason, an optional note, and the suggestion that was shown.
 export async function submitDispute({ expenseId, userId, reason, note, suggestion }) {
   check(
@@ -206,6 +211,11 @@ export async function castVote({ pollId, userId, optionIndex }) {
     if (/row-level security/i.test(error.message)) throw new Error('This poll is closed, so votes can no longer change.')
     throw new Error(`Saving vote: ${error.message}`)
   }
+}
+
+export async function deletePoll(pollId) {
+  check(await supabase.from('polls').delete().eq('id', pollId), 'Deleting poll')
+  announceChange()
 }
 
 export async function closePoll(pollId) {

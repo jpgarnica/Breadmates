@@ -1,3 +1,4 @@
+import { resizeReceiptImage } from './image.js'
 import { parseExpenseBasic } from './parseExpenseBasic.js'
 import { supabase } from './supabase.js'
 
@@ -18,7 +19,8 @@ function fileToBase64(file) {
 
 // Receipt reading. Returns { source: 'ai', parsed } or { source: 'unavailable', message }.
 // Never throws for AI problems, so the manual entry path always stays open.
-export async function parseReceiptImage(file) {
+export async function parseReceiptImage(original) {
+  const file = await resizeReceiptImage(original) // max 1600px, JPEG 0.8
   const data = await fileToBase64(file)
   let res
   try {

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import ConfirmSheet from '../components/ConfirmSheet.jsx'
 import Avatar from '../components/Avatar.jsx'
 import { CheckIcon, SparkleIcon, VoteIcon } from '../components/icons.jsx'
 import { NoticeToast } from '../components/Toast.jsx'
 import { AvatarStack, EmptyState, Skeleton } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { suggestResolution } from '../lib/api.js'
-import { castVote, closePoll, createPoll, fetchPolls, useAsync } from '../lib/data.js'
+import { castVote, closePoll, createPoll, deletePoll, fetchPolls, useAsync } from '../lib/data.js'
 import { leader, majorityWinner, ruleSuggestion, tally, validatePoll } from '../lib/votes.js'
 
 export default function Votes() {
@@ -17,6 +18,7 @@ export default function Votes() {
   const [formError, setFormError] = useState('')
   const [creating, setCreating] = useState(false) // is the start-a-poll form showing
   const [notice, setNotice] = useState('')
+  const [deleting, setDeleting] = useState(null)
   const [pollError, setPollError] = useState({}) // pollId -> message
   const [suggestions, setSuggestions] = useState({}) // pollId -> { busy, source, text }
 
@@ -80,6 +82,17 @@ export default function Votes() {
     setPollError((p) => ({ ...p, [poll.id]: '' }))
     try {
       await closePoll(poll.id)
+      reload()
+    } catch (err) {
+      setPollError((p) => ({ ...p, [poll.id]: err.message }))
+    }
+  }
+
+  async function removePoll(poll) {
+    setDeleting(null)
+    try {
+      await deletePoll(poll.id)
+      setNotice('Poll deleted.')
       reload()
     } catch (err) {
       setPollError((p) => ({ ...p, [poll.id]: err.message }))
@@ -194,6 +207,11 @@ export default function Votes() {
               Close poll
             </button>
           )}
+          {poll.created_by === userId && (
+            <button type="button" className="btn small ghost danger" onClick={() => setDeleting(poll)}>
+              Delete poll
+            </button>
+          )}
         </div>
       </div>
     )
@@ -202,6 +220,7 @@ export default function Votes() {
   return (
     <div className="stack">
       <NoticeToast text={notice} />
+      <ConfirmSheet target={deleting} title="Delete this poll?" body={deleting ? `"${deleting.question}" and its votes will be removed.` : ''} onConfirm={removePoll} onCancel={() => setDeleting(null)} />
       <div className="page-head">
         <h1>Votes</h1>
         <button type="button" className="btn small primary" onClick={() => setCreating((c) => !c)}>

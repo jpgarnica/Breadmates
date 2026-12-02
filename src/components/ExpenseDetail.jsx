@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { suggestDispute } from '../lib/api.js'
 import { useAuth } from '../lib/auth.jsx'
-import { submitDispute } from '../lib/data.js'
+import { deleteExpense, submitDispute } from '../lib/data.js'
 import { friendlyDate } from '../lib/dates.js'
 import { DISPUTE_REASONS, reasonLabel, ruleDisputeSuggestion } from '../lib/dispute.js'
 import { myPositionOnExpense, sharesByPerson } from '../lib/expenseView.js'
 import { formatCents } from '../lib/money.js'
 import Avatar from './Avatar.jsx'
+import { ConfirmBody } from './ConfirmSheet.jsx'
 import { CheckIcon, ChevronIcon, DollarIcon, FlagIcon, SparkleIcon, SplitIcon, UserMinusIcon } from './icons.jsx'
 import Sheet from './Sheet.jsx'
 import { useToast } from './Toast.jsx'
@@ -17,7 +18,9 @@ const REASON_ICONS = { not_mine: UserMinusIcon, wrong_amount: DollarIcon, share_
 // Tap an expense to see it: title, total, who paid, date and each person's share. "Dispute" opens a small options menu.
 export default function ExpenseDetail({ expense, shares, disputes = [], onClose }) {
   const { userId, nameOf } = useAuth()
-  const [view, setView] = useState('detail') // 'detail' | 'menu' | 'form'
+  const [view, setView] = useState('detail') // 'detail' | 'menu' | 'form' | 'delete'
+  const [deleting, setDeleting] = useState(false)
+  const toast = useToast()
   const [reason, setReason] = useState('')
   useEffect(() => {
     setView('detail')
@@ -62,9 +65,16 @@ export default function ExpenseDetail({ expense, shares, disputes = [], onClose 
               {position.kind === 'owe' ? `You owe ${formatCents(position.cents)}` : `You're owed ${formatCents(position.cents)}`}
             </div>
           )}
-          <button type="button" className="link-quiet dispute-link" onClick={() => setView('menu')}>
-            <FlagIcon size={16} /> {disputed ? 'Dispute again' : 'Dispute'}
-          </button>
+          <div className="row between">
+            <button type="button" className="link-quiet dispute-link" onClick={() => setView('menu')}>
+              <FlagIcon size={16} /> {disputed ? 'Dispute again' : 'Dispute'}
+            </button>
+            {(e.created_by === userId || e.paid_by === userId) && (
+              <button type="button" className="link-quiet" onClick={() => setView('delete')}>
+                Delete expense
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -98,6 +108,27 @@ export default function ExpenseDetail({ expense, shares, disputes = [], onClose 
             Back
           </button>
         </div>
+      )}
+
+      {e && view === 'delete' && (
+        <ConfirmBody
+          title="Delete this expense?"
+          body={`"${e.description}" (${formatCents(e.amount_cents)}) and everyone's shares will be removed.`}
+          busy={deleting}
+          onCancel={() => setView('detail')}
+          onConfirm={async () => {
+            setDeleting(true)
+            try {
+              await deleteExpense(e.id)
+              toast.show(`Deleted "${e.description}".`)
+              onClose()
+            } catch (err) {
+              toast.show(err.message, 'error')
+            } finally {
+              setDeleting(false)
+            }
+          }}
+        />
       )}
 
       {e && view === 'form' && <DisputeForm expense={e} shares={shares} reason={reason} onBack={() => setView('menu')} onDone={onClose} />}

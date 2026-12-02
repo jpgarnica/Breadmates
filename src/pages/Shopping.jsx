@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
+import ConfirmSheet from '../components/ConfirmSheet.jsx'
 import ExpenseForm from '../components/ExpenseForm.jsx'
 import { CartIcon, CheckIcon, TrashIcon } from '../components/icons.jsx'
 import Sheet from '../components/Sheet.jsx'
@@ -16,6 +17,7 @@ export default function Shopping() {
   const { data, loading, error, reload } = useAsync(() => fetchShopping(household.id), [household.id])
   const [newItem, setNewItem] = useState('')
   const [itemError, setItemError] = useState('')
+  const [deleting, setDeleting] = useState(null) // the item waiting for a delete confirmation
   const [converting, setConverting] = useState(null) // the bought item being turned into an expense
 
   if (error) return <div className="alert error">{error}</div>
@@ -50,6 +52,7 @@ export default function Shopping() {
   }
 
   async function remove(item) {
+    setDeleting(null)
     try {
       await removeShoppingItem(item.id)
       reload()
@@ -97,7 +100,7 @@ export default function Shopping() {
                     added by {item.added_by ? nameOf(item.added_by) : 'someone'}
                   </div>
                 </div>
-                <button type="button" className="icon-btn" aria-label={`Remove ${item.name}`} onClick={() => remove(item)}>
+                <button type="button" className="icon-btn" aria-label={`Remove ${item.name}`} onClick={() => setDeleting(item)}>
                   <TrashIcon size={20} />
                 </button>
               </div>
@@ -144,6 +147,8 @@ export default function Shopping() {
           </div>
         )}
       </div>
+
+      <ConfirmSheet target={deleting} title="Delete this item?" body={deleting ? `"${deleting.name}" will be removed from the list.` : ''} onConfirm={remove} onCancel={() => setDeleting(null)} />
 
       <Sheet open={Boolean(converting)} onClose={() => setConverting(null)} label="Add as expense" tall>
         {converting && (

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import ConfirmSheet from '../components/ConfirmSheet.jsx'
 import Avatar from '../components/Avatar.jsx'
 import { CalendarIcon, CheckIcon, PlusIcon } from '../components/icons.jsx'
 import Sheet from '../components/Sheet.jsx'
@@ -31,6 +32,7 @@ export default function Reminders() {
   const { data: bills, loading, error, reload } = useAsync(() => fetchBills(household.id), [household.id])
   const [adding, setAdding] = useState(false)
   const [busyId, setBusyId] = useState('')
+  const [deleting, setDeleting] = useState(null)
 
   if (error) return <div className="alert error">{error}</div>
   if (loading && !bills) return <Skeleton rows={3} height={140} />
@@ -52,6 +54,7 @@ export default function Reminders() {
   }
 
   async function remove(bill) {
+    setDeleting(null)
     try {
       await deleteBill(bill.id)
       reload()
@@ -134,7 +137,7 @@ export default function Reminders() {
                   </button>
                 )}
               </div>
-              <button type="button" className="link-quiet" onClick={() => remove(bill)}>
+              <button type="button" className="link-quiet" onClick={() => setDeleting(bill)}>
                 Delete bill
               </button>
             </div>
@@ -150,6 +153,8 @@ export default function Reminders() {
           <span className="muted small-text">Adds your bill due dates to Apple/Google Calendar.</span>
         </div>
       )}
+
+      <ConfirmSheet target={deleting} title="Delete this bill?" body={deleting ? `${deleting.name} and who has paid will be removed.` : ''} onConfirm={remove} onCancel={() => setDeleting(null)} />
 
       <Sheet open={adding} onClose={() => setAdding(false)} label="Add a bill" tall>
         {adding && <AddBill householdId={household.id} onDone={() => { setAdding(false); reload() }} toast={toast} />}

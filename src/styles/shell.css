@@ -496,3 +496,7 @@ button.bp-person:focus-visible { outline: 3px solid var(--ink); outline-offset: 
 .options-label { flex: 1; }
 .dispute-link { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
 .suggestion-box p { margin: 0; }
+
+/* ---- Delete confirmation ---- */
+.confirm-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.btn.danger-fill { background: var(--owe); border-color: var(--owe); color: #fff; }
