@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { CalendarIcon } from '../components/icons.jsx'
+import { NoticeToast } from '../components/Toast.jsx'
+import { EmptyState, Skeleton } from '../components/ui.jsx'
 import { APP_NAME } from '../config/app.js'
 import { useAuth } from '../lib/auth.jsx'
 import { addBill, deleteBill, fetchBills, markBillPaid, useAsync } from '../lib/data.js'
@@ -33,7 +36,7 @@ export default function Reminders() {
   const [rowError, setRowError] = useState('')
 
   if (error) return <div className="alert error">{error}</div>
-  if (loading && !bills) return <div className="muted">Loading…</div>
+  if (loading && !bills) return <Skeleton rows={3} height={140} />
 
   const memberIds = members.map((m) => m.user_id)
   const myShare = (bill) => splitEvenly(bill.amount_cents, memberIds).find((s) => s.userId === userId)?.cents ?? 0
@@ -82,88 +85,77 @@ export default function Reminders() {
     }
   }
 
+  // Soonest due date first.
+  const sorted = [...bills].sort((a, b) => a.due_date.localeCompare(b.due_date))
+
   return (
     <div className="stack">
-      <div className="row between wrap">
-        <h1>Reminders</h1>
-        <button
-          className="btn"
-          disabled={!bills.length}
-          onClick={() => downloadFile(`${slug(APP_NAME)}-bills.ics`, buildICS(bills))}
-        >
-          Download all (.ics)
+      <NoticeToast text={notice} />
+      <NoticeToast text={rowError} tone="error" />
+      <div className="page-head">
+        <h1>Bills</h1>
+        <button type="button" className="btn small" disabled={!bills.length} onClick={() => downloadFile(`${slug(APP_NAME)}-bills.ics`, buildICS(bills))}>
+          <CalendarIcon size={18} /> Download all (.ics)
         </button>
       </div>
-      {notice && <div className="alert ok">{notice}</div>}
-      {rowError && <div className="alert error">{rowError}</div>}
 
-      <div className="card">
-        {bills.length === 0 ? (
-          <div className="empty">No bills yet. Add rent or a utility below.</div>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Bill</th>
-                <th className="num">Total</th>
-                <th className="num">Your share</th>
-                <th>Due</th>
-                <th>Repeats</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {bills.map((bill) => {
-                const status = billStatus(bill.due_date, today)
-                const following = followingDueDate(bill.due_date, bill.recurrence)
-                return (
-                  <tr key={bill.id}>
-                    <td>
-                      <strong>{bill.name}</strong>
-                    </td>
-                    <td className="num money">{formatCents(bill.amount_cents)}</td>
-                    <td className="num money">{formatCents(myShare(bill))}</td>
-                    <td>
-                      {bill.due_date}{' '}
-                      <span className={`badge ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`}>
-                        {status.label}
-                      </span>
-                      {following && <div className="muted">then {following}</div>}
-                    </td>
-                    <td>{bill.recurrence === 'none' ? 'One time' : bill.recurrence}</td>
-                    <td>
-                      <div className="row wrap">
-                        <button className="btn small" onClick={() => downloadFile(`${slug(bill.name)}.ics`, buildICS([bill]))}>
-                          Add to calendar
-                        </button>
-                        <button className="btn small primary" onClick={() => paid(bill)}>
-                          Mark paid
-                        </button>
-                        <button className="btn small danger" onClick={() => remove(bill)}>
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        )}
-        <p className="muted">Shares assume an equal split between all {members.length} roommates.</p>
-      </div>
+      {bills.length === 0 ? (
+        <div className="card">
+          <EmptyState icon={CalendarIcon} title="No bills yet" hint="Add rent or a utility below." />
+        </div>
+      ) : (
+        sorted.map((bill) => {
+          const status = billStatus(bill.due_date, today)
+          const following = followingDueDate(bill.due_date, bill.recurrence)
+          return (
+            <div key={bill.id} className={`card bill-card ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`}>
+              <div className="bill-top">
+                <span className="empty-icon" style={{ width: 44, height: 44 }}>
+                  <CalendarIcon size={22} />
+                </span>
+                <div className="row-main">
+                  <div className="row-title">{bill.name}</div>
+                  <div className="row-sub">
+                    Due {bill.due_date} · {bill.recurrence === 'none' ? 'one time' : bill.recurrence}
+                  </div>
+                </div>
+                <div className="row-end">
+                  <div className="bill-amount">{formatCents(bill.amount_cents)}</div>
+                  <div className="row-sub">your share {formatCents(myShare(bill))}</div>
+                </div>
+              </div>
+              <div className="row wrap">
+                <span className={`badge ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`}>{status.label}</span>
+                {following && <span className="muted small-text">then {following}</span>}
+              </div>
+              <div className="bill-actions">
+                <button type="button" className="btn primary small" onClick={() => downloadFile(`${slug(bill.name)}.ics`, buildICS([bill]))}>
+                  <CalendarIcon size={18} /> Add to calendar
+                </button>
+                <button type="button" className="btn small" onClick={() => paid(bill)}>
+                  Mark paid
+                </button>
+                <button type="button" className="btn small ghost danger" onClick={() => remove(bill)}>
+                  Delete
+                </button>
+              </div>
+            </div>
+          )
+        })
+      )}
+      {bills.length > 0 && <p className="muted small-text">Shares assume an equal split between all {members.length} roommates.</p>}
 
+      <div className="section-title">Add a bill</div>
       <form className="card stack" onSubmit={submit}>
-        <h2>Add a bill</h2>
-        <div className="grid2">
-          <label>
-            Name
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Electric" />
-          </label>
-          <label>
-            Amount (USD)
-            <input value={amountText} onChange={(e) => setAmountText(e.target.value)} inputMode="decimal" placeholder="135.00" />
-          </label>
+        <label>
+          Name
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Electric" />
+        </label>
+        <label>
+          Amount (USD)
+          <input value={amountText} onChange={(e) => setAmountText(e.target.value)} inputMode="decimal" placeholder="135.00" />
+        </label>
+        <div className="two-col">
           <label>
             Next due date
             <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
@@ -178,11 +170,9 @@ export default function Reminders() {
           </label>
         </div>
         {formError && <div className="alert error">{formError}</div>}
-        <div>
-          <button className="btn primary" type="submit">
-            Add bill
-          </button>
-        </div>
+        <button className="btn primary big" type="submit">
+          Add bill
+        </button>
       </form>
     </div>
   )

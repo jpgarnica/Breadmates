@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
+import { CameraIcon, TrashIcon, UploadIcon } from '../components/icons.jsx'
+import { NoticeToast } from '../components/Toast.jsx'
 import { parseReceiptImage } from '../lib/api.js'
 import { useAuth } from '../lib/auth.jsx'
 import { CATEGORIES } from '../lib/categories.js'
@@ -12,6 +15,8 @@ const centsToText = (c) => (c / 100).toFixed(2)
 export default function Receipts() {
   const { household, members, userId } = useAuth()
   const nextId = useRef(1)
+  const plainRef = useRef(null) // plain upload (on phones, the system picker also offers the camera)
+  const cameraRef = useRef(null) // opens the camera directly on phones
   const newRow = (name = '', priceText = '') => ({ id: nextId.current++, name, priceText })
 
   const [file, setFile] = useState(null)
@@ -200,46 +205,57 @@ export default function Receipts() {
 
   return (
     <div className="stack">
+      <NoticeToast text={notice} />
       <h1>Receipts</h1>
-      {notice && <div className="alert ok">{notice}</div>}
 
       {!started && (
         <div className="card stack">
           <h2>Start with a receipt</h2>
-          <p className="muted">Upload a photo, and the AI lists the items. Then drag each item to the people who got it.</p>
-          <div className="row wrap">
-            <input type="file" accept="image/png,image/jpeg,image/webp" onChange={pickFile} aria-label="Receipt image" />
-            <button className="btn primary" disabled={!file || reading} onClick={() => readWithAI(file)}>
-              {reading ? 'Reading…' : 'Read receipt with AI'}
-            </button>
-          </div>
-          <div className="row wrap">
-            <button className="btn" disabled={reading} onClick={useSampleImage}>
-              Try the sample receipt image
-            </button>
-            <button className="btn" disabled={reading} onClick={() => loadParsed({ ...SAMPLE_RECEIPT }, 'sample')}>
-              Load sample receipt data (no AI)
-            </button>
-            <button className="btn" disabled={reading} onClick={startManual}>
-              Enter items by hand
-            </button>
-          </div>
-          {previewUrl && <img src={previewUrl} alt="Receipt preview" style={{ maxWidth: '280px', border: '1px solid var(--line)' }} />}
+          <p className="muted">Take or upload a photo and the AI lists the items. Then tap or drag each item to the people who got it.</p>
+          <input ref={plainRef} type="file" accept="image/*" className="hidden-input" onChange={pickFile} aria-label="Receipt photo, upload" tabIndex={-1} />
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden-input" onChange={pickFile} aria-label="Receipt photo, camera" tabIndex={-1} />
+          <button type="button" className="btn primary big" onClick={() => plainRef.current?.click()}>
+            <UploadIcon size={22} /> Upload or take a photo
+          </button>
+          <button type="button" className="btn big" onClick={() => cameraRef.current?.click()}>
+            <CameraIcon size={22} /> Open the camera
+          </button>
+          {previewUrl && (
+            <div className="row">
+              <img src={previewUrl} alt="Receipt preview" className="photo-preview" />
+              <div className="stack" style={{ flex: 1 }}>
+                <span className="muted small-text">{file?.name}</span>
+                <button type="button" className="btn primary" disabled={!file || reading} onClick={() => readWithAI(file)}>
+                  {reading ? 'Reading…' : 'Read receipt with AI'}
+                </button>
+              </div>
+            </div>
+          )}
           {startError && <div className="alert error">{startError}</div>}
+          <div className="section-title">No receipt handy?</div>
+          <button type="button" className="btn" disabled={reading} onClick={useSampleImage}>
+            Try the sample receipt image
+          </button>
+          <button type="button" className="btn" disabled={reading} onClick={() => loadParsed({ ...SAMPLE_RECEIPT }, 'sample')}>
+            Load sample receipt data (no AI)
+          </button>
+          <button type="button" className="btn ghost" disabled={reading} onClick={startManual}>
+            Enter items by hand
+          </button>
         </div>
       )}
 
       {started && (
         <>
           <div className="card stack">
-            <div className="row wrap between">
+            <div className="row between wrap">
               <div className="row wrap">
-                <h2 style={{ margin: 0 }}>Items</h2>
+                <h2>Items</h2>
                 {source === 'ai' && <span className="badge ai">AI</span>}
                 {source === 'sample' && <span className="badge">Sample data</span>}
                 {source === 'manual' && <span className="badge">Entered by hand</span>}
               </div>
-              <button className="btn small" onClick={resetAll}>
+              <button type="button" className="btn small ghost" onClick={resetAll}>
                 Start over
               </button>
             </div>
@@ -249,66 +265,47 @@ export default function Receipts() {
               <input value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={60} />
             </label>
 
-            <table>
-              <thead>
-                <tr>
-                  <th>Item</th>
-                  <th className="num">Price</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {parsedRows.map((r) => {
-                  const bad = badRows.some((b) => b.id === r.id)
-                  return (
-                    <tr key={r.id}>
-                      <td>
-                        <input
-                          value={r.name}
-                          onChange={(e) => updateRow(r.id, { name: e.target.value })}
-                          maxLength={60}
-                          aria-label="Item name"
-                          style={bad ? { borderColor: 'var(--bad)', width: '100%' } : { width: '100%' }}
-                        />
-                      </td>
-                      <td className="num">
-                        <input
-                          value={r.priceText}
-                          onChange={(e) => updateRow(r.id, { priceText: e.target.value })}
-                          inputMode="decimal"
-                          aria-label="Item price"
-                          style={{ width: '6.5rem', textAlign: 'right', ...(bad ? { borderColor: 'var(--bad)' } : {}) }}
-                        />
-                      </td>
-                      <td className="num">
-                        <button className="btn small danger" onClick={() => removeRow(r.id)} aria-label="Remove item">
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-            <div>
-              <button className="btn small" onClick={() => setRows((cur) => [...cur, newRow()])}>
-                Add item
-              </button>
+            <div className="stack" style={{ gap: 8 }}>
+              {parsedRows.map((r) => {
+                const bad = badRows.some((b) => b.id === r.id)
+                return (
+                  <div key={r.id} className="item-edit">
+                    <input
+                      value={r.name}
+                      onChange={(e) => updateRow(r.id, { name: e.target.value })}
+                      maxLength={60}
+                      aria-label="Item name"
+                      placeholder="Item"
+                      style={bad ? { borderColor: 'var(--owe)' } : undefined}
+                    />
+                    <input
+                      value={r.priceText}
+                      onChange={(e) => updateRow(r.id, { priceText: e.target.value })}
+                      inputMode="decimal"
+                      aria-label="Item price"
+                      placeholder="0.00"
+                      style={{ textAlign: 'right', ...(bad ? { borderColor: 'var(--owe)' } : {}) }}
+                    />
+                    <button type="button" className="icon-btn" onClick={() => removeRow(r.id)} aria-label="Remove item">
+                      <TrashIcon size={22} />
+                    </button>
+                  </div>
+                )
+              })}
             </div>
+            <button type="button" className="btn small" onClick={() => setRows((cur) => [...cur, newRow()])}>
+              Add item
+            </button>
 
-            <div className="row wrap">
+            <div className="two-col">
               <label>
                 Tax
-                <input value={taxText} onChange={(e) => setTaxText(e.target.value)} inputMode="decimal" style={{ width: '7rem' }} />
+                <input value={taxText} onChange={(e) => setTaxText(e.target.value)} inputMode="decimal" />
               </label>
               <label>
                 Tip
-                <input value={tipText} onChange={(e) => setTipText(e.target.value)} inputMode="decimal" style={{ width: '7rem' }} />
+                <input value={tipText} onChange={(e) => setTipText(e.target.value)} inputMode="decimal" />
               </label>
-              <div>
-                <div className="muted">Total (items + tax + tip)</div>
-                <div className="money" style={{ fontSize: '1.4rem' }}>{formatCents(total)}</div>
-              </div>
             </div>
 
             {badRows.length > 0 && <div className="alert error">Some rows need a name and a price above $0. They are outlined in red.</div>}
@@ -321,90 +318,108 @@ export default function Receipts() {
             )}
           </div>
 
-          <div className="card stack">
-            <h2>Assign items</h2>
-            <p className="muted">
-              Drag an item onto a person. Drop it on several people to split it between them. Or use the buttons on each item.
-            </p>
-            <div className="assign-layout">
-              <div className="stack">
-                {items.length === 0 && <div className="empty">Add items above to assign them.</div>}
-                {items.map((it) => {
-                  const people = assign[it.id] ?? []
-                  return (
-                    <div
-                      key={it.id}
-                      className={`item-card ${people.length === 0 ? 'unassigned' : ''}`}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('text/plain', String(it.id))
-                        e.dataTransfer.effectAllowed = 'copy'
-                      }}
-                    >
-                      <div className="row between">
-                        <strong>{it.name}</strong>
-                        <span className="money">{formatCents(it.cents)}</span>
-                      </div>
-                      <div className="row wrap">
-                        {members.map((m) => (
-                          <button
-                            key={m.user_id}
-                            type="button"
-                            className={`chipbtn ${people.includes(m.user_id) ? 'on' : ''}`}
-                            aria-pressed={people.includes(m.user_id)}
-                            onClick={() => toggle(it.id, m.user_id)}
-                          >
-                            {m.display_name}
-                          </button>
-                        ))}
-                        <button type="button" className="chipbtn" onClick={() => everyone(it.id)}>
-                          Everyone
-                        </button>
-                      </div>
-                      {people.length === 0 && <div className="muted">Unassigned</div>}
-                    </div>
-                  )
-                })}
-              </div>
+          <div className="card summary-card">
+            <div className="summary-line">
+              <span className="muted">Items</span>
+              <span>{formatCents(subtotal)}</span>
+            </div>
+            <div className="summary-line">
+              <span className="muted">Tax</span>
+              <span>{formatCents(taxCents ?? 0)}</span>
+            </div>
+            <div className="summary-line">
+              <span className="muted">Tip</span>
+              <span>{formatCents(tipCents ?? 0)}</span>
+            </div>
+            <div className="summary-line" style={{ alignItems: 'baseline' }}>
+              <span>Total</span>
+              <span className="summary-total">{formatCents(total)}</span>
+            </div>
+          </div>
 
-              <div className="stack">
-                {members.map((m) => {
-                  const mine = assignedItems.filter((it) => (assign[it.id] ?? []).includes(m.user_id))
-                  return (
-                    <div
-                      key={m.user_id}
-                      className={`dropzone ${dragOver === m.user_id ? 'over' : ''}`}
-                      onDragOver={(e) => {
-                        e.preventDefault()
-                        setDragOver(m.user_id)
-                      }}
-                      onDragLeave={() => setDragOver('')}
-                      onDrop={(e) => onDrop(e, m.user_id)}
-                    >
-                      <div className="row between">
-                        <strong>{m.display_name}</strong>
-                        <span className="money">{formatCents(live.byUser[m.user_id] ?? 0)}</span>
-                      </div>
-                      <div className="muted">
-                        {mine.length === 0
-                          ? 'Drop items here'
-                          : mine
-                              .map((it) => {
-                                const n = (assign[it.id] ?? []).length
-                                return n > 1 ? `${it.name} (1/${n})` : it.name
-                              })
-                              .join(', ')}
-                      </div>
+          <div className="card stack">
+            <h2>Who got what?</h2>
+            <p className="muted">Tap names under an item to share it. Tax and tip are split in proportion.</p>
+
+            <div className="zones">
+              {members.map((m) => {
+                const mine = assignedItems.filter((it) => (assign[it.id] ?? []).includes(m.user_id))
+                return (
+                  <div
+                    key={m.user_id}
+                    className={`dropzone ${dragOver === m.user_id ? 'over' : ''}`}
+                    onDragOver={(e) => {
+                      e.preventDefault()
+                      setDragOver(m.user_id)
+                    }}
+                    onDragLeave={() => setDragOver('')}
+                    onDrop={(e) => onDrop(e, m.user_id)}
+                  >
+                    <div className="who-line">
+                      <Avatar name={m.display_name} size={32} />
+                      {m.display_name}
                     </div>
-                  )
-                })}
-                <div className="muted">
-                  {totalsSoFar ? 'Totals so far include a share of tax and tip.' : 'Totals include a proportional share of tax and tip.'}
-                </div>
-              </div>
+                    <div className="dropzone-total">{formatCents(live.byUser[m.user_id] ?? 0)}</div>
+                    <div className="muted small-text zone-items">
+                      {mine.length === 0
+                        ? 'Drop items here'
+                        : mine
+                            .map((it) => {
+                              const n = (assign[it.id] ?? []).length
+                              return n > 1 ? `${it.name} (1/${n})` : it.name
+                            })
+                            .join(', ')}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            <p className="muted small-text">
+              {totalsSoFar ? 'Totals so far include a share of tax and tip.' : 'Totals include a proportional share of tax and tip.'}
+            </p>
+
+            <div className="stack">
+              {items.length === 0 && <div className="empty">Add items above to assign them.</div>}
+              {items.map((it) => {
+                const people = assign[it.id] ?? []
+                return (
+                  <div
+                    key={it.id}
+                    className={`item-card ${people.length === 0 ? 'unassigned' : ''}`}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', String(it.id))
+                      e.dataTransfer.effectAllowed = 'copy'
+                    }}
+                  >
+                    <div className="item-head">
+                      <span>{it.name}</span>
+                      <span className="item-chip price-chip">{formatCents(it.cents)}</span>
+                    </div>
+                    <div className="assign-buttons">
+                      {members.map((m) => (
+                        <button
+                          key={m.user_id}
+                          type="button"
+                          className={`assign-btn ${people.includes(m.user_id) ? 'on' : ''}`}
+                          aria-pressed={people.includes(m.user_id)}
+                          onClick={() => toggle(it.id, m.user_id)}
+                        >
+                          <Avatar name={m.display_name} size={30} />
+                          {m.display_name}
+                        </button>
+                      ))}
+                      <button type="button" className="assign-btn" onClick={() => everyone(it.id)}>
+                        Everyone
+                      </button>
+                    </div>
+                    {people.length === 0 && <div className="muted small-text">Unassigned</div>}
+                  </div>
+                )
+              })}
             </div>
 
-            <div className="row wrap">
+            <div className="grid2">
               <label>
                 Paid by
                 <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
@@ -431,11 +446,9 @@ export default function Receipts() {
               <div className="alert warn">Unassigned: {unassigned.map((i) => i.name).join(', ')}</div>
             )}
             {saveError && <div className="alert error">{saveError}</div>}
-            <div>
-              <button className="btn primary" onClick={save} disabled={saving}>
-                {saving ? 'Saving…' : `Save expense (${formatCents(total)})`}
-              </button>
-            </div>
+            <button type="button" className="btn primary big" onClick={save} disabled={saving}>
+              {saving ? 'Saving…' : `Save expense (${formatCents(total)})`}
+            </button>
           </div>
         </>
       )}

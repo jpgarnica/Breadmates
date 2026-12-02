@@ -1,4 +1,8 @@
 import { useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
+import { CartIcon, CheckIcon } from '../components/icons.jsx'
+import { NoticeToast } from '../components/Toast.jsx'
+import { EmptyState, Skeleton } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import {
   addShoppingItem,
@@ -23,9 +27,10 @@ export default function Shopping() {
   const [rowError, setRowError] = useState({}) // itemId -> message
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState('')
+  const [openId, setOpenId] = useState(null) // which item's buy panel is open
 
   if (error) return <div className="alert error">{error}</div>
-  if (loading && !data) return <div className="muted">Loading…</div>
+  if (loading && !data) return <Skeleton rows={3} height={110} />
 
   const balance = poolBalance(data.ledger)
   const toBuy = data.items.filter((i) => !i.bought)
@@ -86,6 +91,7 @@ export default function Shopping() {
     setBusy(item.id)
     try {
       await markBought({ householdId: household.id, userId, item, priceCents: cents, fromPool: usePool })
+      setOpenId(null)
       setNotice(
         usePool
           ? `Bought ${item.name} for ${formatCents(cents)} from the pool (Simulated).`
@@ -114,128 +120,140 @@ export default function Shopping() {
 
   return (
     <div className="stack">
+      <NoticeToast text={notice} />
       <h1>Shopping</h1>
-      {notice && <div className="alert ok">{notice}</div>}
 
-      <div className="grid2">
-        <div className="card stack">
-          <div className="row between">
-            <h2 style={{ margin: 0 }}>Shared pool</h2>
-            <span className="badge sim">Simulated</span>
-          </div>
-          <div className="money" style={{ fontSize: '2.2rem' }}>{formatCents(balance)}</div>
-          <form className="row wrap" onSubmit={contribute}>
-            <label>
-              Add to the pool
-              <input value={contribText} onChange={(e) => setContribText(e.target.value)} inputMode="decimal" placeholder="20.00" style={{ width: '8rem' }} />
-            </label>
-            <button className="btn primary" type="submit" style={{ alignSelf: 'flex-end' }}>
-              Contribute
-            </button>
-          </form>
-          {contribError && <div className="alert error">{contribError}</div>}
-          <div>
-            <strong>Recent activity</strong>
-            {data.ledger.length === 0 ? (
-              <div className="empty">Nothing in the pool yet.</div>
-            ) : (
-              <table>
-                <tbody>
-                  {data.ledger.slice(0, 6).map((row) => (
-                    <tr key={row.id}>
-                      <td>
-                        {row.user_id ? nameOf(row.user_id) : '—'}: {row.note}
-                      </td>
-                      <td className={`num money ${row.amount_cents < 0 ? 'neg' : 'pos'}`}>
-                        {row.amount_cents < 0 ? '-' : '+'}
-                        {formatCents(Math.abs(row.amount_cents))}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
+      <div className="card pool-card">
+        <div className="row between">
+          <h2>Shared pool</h2>
+          <span className="badge sim">Simulated</span>
         </div>
-
-        <div className="card stack">
-          <h2 style={{ margin: 0 }}>To buy</h2>
-          <form className="row wrap" onSubmit={addItem}>
-            <input
-              value={newItem}
-              onChange={(e) => setNewItem(e.target.value)}
-              maxLength={60}
-              placeholder="Add an item"
-              aria-label="New item"
-              style={{ flex: 1, minWidth: '10rem' }}
-            />
-            <button className="btn primary" type="submit">
-              Add
-            </button>
-          </form>
-          {itemError && <div className="alert error">{itemError}</div>}
-
-          {toBuy.length === 0 ? (
-            <div className="empty">The list is empty. Add what the house needs.</div>
-          ) : (
-            <div className="stack">
-              {toBuy.map((item) => (
-                <div key={item.id} className="item-card" style={{ cursor: 'default' }}>
-                  <div className="row between">
-                    <strong>{item.name}</strong>
-                    <span className="muted">added by {item.added_by ? nameOf(item.added_by) : 'someone'}</span>
-                  </div>
-                  <div className="row wrap">
-                    <input
-                      value={prices[item.id] ?? ''}
-                      onChange={(e) => setPrices({ ...prices, [item.id]: e.target.value })}
-                      inputMode="decimal"
-                      placeholder="Price paid"
-                      aria-label={`Price for ${item.name}`}
-                      style={{ width: '8rem' }}
-                    />
-                    <label className="row" style={{ fontWeight: 600 }}>
-                      <input
-                        type="checkbox"
-                        checked={fromPool[item.id] ?? true}
-                        onChange={(e) => setFromPool({ ...fromPool, [item.id]: e.target.checked })}
-                      />
-                      Pay from pool
-                    </label>
-                    <button className="btn small primary" disabled={busy === item.id} onClick={() => buy(item)}>
-                      Mark bought
-                    </button>
-                    <button className="btn small danger" onClick={() => remove(item)}>
-                      Remove
-                    </button>
-                  </div>
-                  {rowError[item.id] && <div className="alert error">{rowError[item.id]}</div>}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <div className="pool-balance">{formatCents(balance)}</div>
+        <form className="stack" onSubmit={contribute}>
+          <label>
+            Add to the pool
+            <input value={contribText} onChange={(e) => setContribText(e.target.value)} inputMode="decimal" placeholder="20.00" />
+          </label>
+          <button className="btn big" type="submit" style={{ background: 'var(--ink)', color: '#fff', borderColor: 'var(--ink)' }}>
+            Contribute
+          </button>
+        </form>
+        {contribError && <div className="alert error">{contribError}</div>}
       </div>
 
+      <div className="section-title">To buy</div>
       <div className="card">
-        <h2>Recently bought</h2>
-        {bought.length === 0 ? (
-          <div className="empty">Nothing bought yet.</div>
+        <form className="row" onSubmit={addItem}>
+          <input value={newItem} onChange={(e) => setNewItem(e.target.value)} maxLength={60} placeholder="Add an item" aria-label="New item" />
+          <button className="btn primary" type="submit">
+            Add
+          </button>
+        </form>
+        {itemError && <div className="alert error">{itemError}</div>}
+
+        {toBuy.length === 0 ? (
+          <EmptyState icon={CartIcon} title="The list is empty" hint="Add what the house needs." />
         ) : (
-          <table>
-            <tbody>
-              {bought.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.name}</td>
-                  <td>
+          <div className="list">
+            {toBuy.map((item) => {
+              const open = openId === item.id
+              return (
+                <div key={item.id} className="check-item">
+                  <div className="check-main">
+                    <span className="check-circle" aria-hidden="true">
+                      <CheckIcon size={16} />
+                    </span>
+                    <div className="row-main">
+                      <div className="row-title">{item.name}</div>
+                      <div className="row-sub who-line" style={{ fontWeight: 500 }}>
+                        {item.added_by && <Avatar userId={item.added_by} size={20} />}
+                        added by {item.added_by ? nameOf(item.added_by) : 'someone'}
+                      </div>
+                    </div>
+                    <button type="button" className="btn small" aria-expanded={open} onClick={() => setOpenId(open ? null : item.id)}>
+                      {open ? 'Close' : 'Buy'}
+                    </button>
+                  </div>
+                  {open && (
+                    <div className="buy-panel">
+                      <input
+                        value={prices[item.id] ?? ''}
+                        onChange={(e) => setPrices({ ...prices, [item.id]: e.target.value })}
+                        inputMode="decimal"
+                        placeholder="Price paid"
+                        aria-label={`Price for ${item.name}`}
+                      />
+                      <label className="check-row">
+                        <input
+                          type="checkbox"
+                          checked={fromPool[item.id] ?? true}
+                          onChange={(e) => setFromPool({ ...fromPool, [item.id]: e.target.checked })}
+                        />
+                        Pay from pool
+                      </label>
+                      <button type="button" className="btn primary big" disabled={busy === item.id} onClick={() => buy(item)}>
+                        Mark bought
+                      </button>
+                      <button type="button" className="btn ghost danger" onClick={() => remove(item)}>
+                        Remove from list
+                      </button>
+                      {rowError[item.id] && <div className="alert error">{rowError[item.id]}</div>}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="section-title">Pool activity</div>
+      <div className="card">
+        {data.ledger.length === 0 ? (
+          <EmptyState title="Nothing in the pool yet" hint="Add money above to get started." />
+        ) : (
+          <div className="list">
+            {data.ledger.slice(0, 6).map((row) => (
+              <div key={row.id} className="row-item" style={{ minHeight: 56 }}>
+                {row.user_id ? <Avatar userId={row.user_id} size={36} /> : <span style={{ width: 36 }} />}
+                <div className="row-main">
+                  <div style={{ fontWeight: 600 }}>{row.note}</div>
+                  <div className="row-sub">{row.user_id ? nameOf(row.user_id) : ''}</div>
+                </div>
+                <span className={`money ${row.amount_cents < 0 ? 'neg' : 'pos'}`}>
+                  {row.amount_cents < 0 ? '-' : '+'}
+                  {formatCents(Math.abs(row.amount_cents))}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="section-title">Recently bought</div>
+      <div className="card">
+        {bought.length === 0 ? (
+          <EmptyState title="Nothing bought yet" />
+        ) : (
+          <div className="list">
+            {bought.map((item) => (
+              <div key={item.id} className="row-item" style={{ minHeight: 56 }}>
+                <span className="check-circle done" aria-hidden="true">
+                  <CheckIcon size={16} />
+                </span>
+                <div className="row-main">
+                  <div className="row-title" style={{ fontSize: 16 }}>
+                    {item.name}
+                  </div>
+                  <div className="row-sub">
                     {item.bought_by ? nameOf(item.bought_by) : '—'}{' '}
                     {item.paid_from_pool && <span className="badge sim">From pool (Simulated)</span>}
-                  </td>
-                  <td className="num money">{formatCents(item.price_cents ?? 0)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+                <span className="money">{formatCents(item.price_cents ?? 0)}</span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>

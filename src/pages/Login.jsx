@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import { APP_NAME } from '../config/app.js'
+import Avatar from '../components/Avatar.jsx'
+import { APP_NAME, APP_TAGLINE } from '../config/app.js'
 import { useAuth } from '../lib/auth.jsx'
 import { supabaseConfigError, supabaseConfigured } from '../lib/supabase.js'
 import { DEMO_MODE, DEMO_NAMES, DEMO_PASSWORD, demoEmail } from '../lib/demoUsers.js'
@@ -39,60 +40,67 @@ export default function Login() {
 
   return (
     <div className="screen">
-    <div className="page narrow">
-      <h1>{APP_NAME}</h1>
-      <p className="muted">Shared expenses for roommates. Class prototype with fictional data.</p>
-
-      {!supabaseConfigured && (
-        <div className="card error-card">
-          <strong>Supabase is not set up yet.</strong>
-          <p>{supabaseConfigError}</p>
-          <p>
-            Copy <code>.env.example</code> to <code>.env</code>, fill in the Supabase values, and restart the app. Run{' '}
-            <code>npm run doctor</code> to check them.
-          </p>
-        </div>
-      )}
-
-      <form className="card stack" onSubmit={onSubmit}>
-        <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </label>
-        {error && <div className="alert error">{error}</div>}
-        <button className="btn primary" type="submit" disabled={busy || !supabaseConfigured}>
-          {busy ? 'Logging in…' : 'Log in'}
-        </button>
-      </form>
-
-      {DEMO_MODE && (
-        <div className="card stack">
-          <strong>Demo mode: log in as</strong>
-          <div className="row wrap">
-            {DEMO_NAMES.map((name) => (
-              <button
-                key={name}
-                className="btn"
-                disabled={busy || !supabaseConfigured || !DEMO_PASSWORD}
-                onClick={() => attempt(demoEmail(name), DEMO_PASSWORD)}
-              >
-                {name}
-              </button>
-            ))}
+      <div className="login">
+        <div className="login-brand">
+          <div className="logo-mark" aria-hidden="true">
+            {APP_NAME.charAt(0)}
           </div>
-          {!DEMO_PASSWORD && <p className="muted">Set DEMO_PASSWORD in .env to enable one-click login.</p>}
+          <h1>{APP_NAME}</h1>
+          <p className="muted">{APP_TAGLINE}</p>
         </div>
-      )}
-    </div>
+
+        {!supabaseConfigured && (
+          <div className="card error-card">
+            <strong>Supabase is not set up yet.</strong>
+            <p>{supabaseConfigError}</p>
+            <p>
+              Copy <code>.env.example</code> to <code>.env</code>, fill in the Supabase values, and restart the app. Run{' '}
+              <code>npm run doctor</code> to check them.
+            </p>
+          </div>
+        )}
+
+        <form className="stack" onSubmit={onSubmit}>
+          <label>
+            Email
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+            />
+          </label>
+          {error && <div className="alert error">{error}</div>}
+          <button className="btn primary big" type="submit" disabled={busy || !supabaseConfigured}>
+            {busy ? 'Logging in…' : 'Log in'}
+          </button>
+        </form>
+
+        {DEMO_MODE && (
+          <div className="stack">
+            <div className="section-title">Demo mode: tap a roommate</div>
+            <div className="chip-grid">
+              {DEMO_NAMES.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className="chip-btn"
+                  disabled={busy || !supabaseConfigured || !DEMO_PASSWORD}
+                  onClick={() => attempt(demoEmail(name), DEMO_PASSWORD)}
+                >
+                  <Avatar name={name} size={36} />
+                  {name}
+                </button>
+              ))}
+            </div>
+            {!DEMO_PASSWORD && <p className="muted">Set DEMO_PASSWORD in .env to enable one-click login.</p>}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

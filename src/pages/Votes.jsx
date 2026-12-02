@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
+import { CheckIcon, SparkleIcon, VoteIcon } from '../components/icons.jsx'
+import { NoticeToast } from '../components/Toast.jsx'
+import { AvatarStack, EmptyState, Skeleton } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { suggestResolution } from '../lib/api.js'
 import { castVote, closePoll, createPoll, fetchPolls, useAsync } from '../lib/data.js'
@@ -11,6 +15,7 @@ export default function Votes() {
   const [question, setQuestion] = useState('')
   const [optionTexts, setOptionTexts] = useState(['', ''])
   const [formError, setFormError] = useState('')
+  const [creating, setCreating] = useState(false) // is the start-a-poll form showing
   const [notice, setNotice] = useState('')
   const [pollError, setPollError] = useState({}) // pollId -> message
   const [suggestions, setSuggestions] = useState({}) // pollId -> { busy, source, text }
@@ -24,7 +29,7 @@ export default function Votes() {
   }, [reload])
 
   if (error) return <div className="alert error">{error}</div>
-  if (loading && !data) return <div className="muted">Loading…</div>
+  if (loading && !data) return <Skeleton rows={3} height={150} />
 
   const memberCount = members.length
 
@@ -44,6 +49,7 @@ export default function Votes() {
       setQuestion('')
       setOptionTexts(['', ''])
       setNotice('Poll created. Ask your roommates to vote.')
+      setCreating(false)
       reload()
     } catch (err) {
       setFormError(err.message)
@@ -90,7 +96,7 @@ export default function Votes() {
   const open = data.polls.filter((p) => p.status === 'open')
   const closed = data.polls.filter((p) => p.status === 'closed')
 
-  function PollCard({ poll }) {
+  function renderPoll(poll) {
     const votes = data.votes.filter((v) => v.poll_id === poll.id)
     const counts = tally(poll.options.length, votes)
     const mine = votes.find((v) => v.user_id === userId)?.option_index ?? null
@@ -100,39 +106,50 @@ export default function Votes() {
     const suggestion = suggestions[poll.id]
 
     return (
-      <div className="card stack">
+      <div key={poll.id} className="card">
         <div className="row between wrap">
-          <h2 style={{ margin: 0 }}>{poll.question}</h2>
+          <h2 style={{ flex: 1, minWidth: 0 }}>{poll.question}</h2>
           <span className={`badge ${isOpen ? 'soon' : ''}`}>{isOpen ? 'Open' : 'Closed'}</span>
         </div>
-        <div className="muted">
+        <div className="muted small-text who-line" style={{ fontWeight: 500 }}>
+          {poll.created_by && <Avatar userId={poll.created_by} size={22} />}
           Started by {poll.created_by ? nameOf(poll.created_by) : 'someone'} · {votes.length} of {memberCount} have voted
         </div>
 
-        <div className="stack">
+        <div className="stack" style={{ gap: 10 }}>
           {poll.options.map((option, i) => {
-            const voters = votes.filter((v) => v.option_index === i).map((v) => nameOf(v.user_id))
+            const voterNames = votes.filter((v) => v.option_index === i).map((v) => nameOf(v.user_id))
             const pct = memberCount ? Math.round((counts[i] / memberCount) * 100) : 0
             return (
-              <div key={i} className="stack" style={{ gap: '0.25rem' }}>
-                <div className="row between wrap">
-                  <button
-                    className={`btn small ${mine === i ? 'primary' : ''}`}
-                    disabled={!isOpen}
-                    aria-pressed={mine === i}
-                    onClick={() => vote(poll, i)}
-                  >
-                    {mine === i ? `✓ ${option}` : option}
-                  </button>
+              <button
+                key={i}
+                type="button"
+                className={`opt ${mine === i ? 'mine' : ''}`}
+                disabled={!isOpen}
+                aria-pressed={mine === i}
+                onClick={() => vote(poll, i)}
+              >
+                <span className="opt-bar" style={{ width: `${pct}%` }} aria-hidden="true" />
+                <span className="opt-top">
+                  <span className="who-line">
+                    {mine === i && <CheckIcon size={18} />}
+                    {option}
+                  </span>
                   <span className="money">
                     {counts[i]} {counts[i] === 1 ? 'vote' : 'votes'}
                   </span>
-                </div>
-                <div className="bar" aria-hidden="true">
-                  <div className="bar-fill" style={{ width: `${pct}%` }} />
-                </div>
-                {voters.length > 0 && <div className="muted">{voters.join(', ')}</div>}
-              </div>
+                </span>
+                <span className="opt-voters">
+                  {voterNames.length > 0 ? (
+                    <>
+                      <AvatarStack names={voterNames} size={22} max={5} />
+                      <span>{voterNames.join(', ')}</span>
+                    </>
+                  ) : (
+                    'No votes yet'
+                  )}
+                </span>
+              </button>
             )
           })}
         </div>
@@ -151,22 +168,29 @@ export default function Votes() {
         {pollError[poll.id] && <div className="alert error">{pollError[poll.id]}</div>}
 
         {suggestion?.text && (
-          <div className="alert warn">
+          <div className="suggestion-box">
             <div className="row wrap">
               <strong>Suggestion</strong>
-              {suggestion.source === 'ai' ? <span className="badge ai">AI</span> : <span className="badge">Basic: AI unavailable</span>}
+              {suggestion.source === 'ai' ? (
+                <span className="badge ai">
+                  <SparkleIcon size={14} /> AI
+                </span>
+              ) : (
+                <span className="badge">Basic: AI unavailable</span>
+              )}
             </div>
-            {suggestion.text}
-            <div className="muted">Only a suggestion. The vote decides.</div>
+            <div>{suggestion.text}</div>
+            <div className="muted small-text">Only a suggestion. The vote decides.</div>
           </div>
         )}
 
         <div className="row wrap">
-          <button className="btn small" disabled={suggestion?.busy} onClick={() => ask(poll, counts)}>
+          <button type="button" className="btn small" disabled={suggestion?.busy} onClick={() => ask(poll, counts)}>
+            <SparkleIcon size={18} />
             {suggestion?.busy ? 'Thinking…' : 'Ask AI for a suggestion'}
           </button>
           {isOpen && poll.created_by === userId && (
-            <button className="btn small danger" onClick={() => close(poll)}>
+            <button type="button" className="btn small ghost danger" onClick={() => close(poll)}>
               Close poll
             </button>
           )}
@@ -177,47 +201,46 @@ export default function Votes() {
 
   return (
     <div className="stack">
-      <h1>Votes</h1>
+      <NoticeToast text={notice} />
+      <div className="page-head">
+        <h1>Votes</h1>
+        <button type="button" className="btn small primary" onClick={() => setCreating((c) => !c)}>
+          {creating ? 'Cancel' : 'Start a poll'}
+        </button>
+      </div>
       <p className="muted">Decide household problems together. A poll closes on its own when more than half the household picks the same option.</p>
-      {notice && <div className="alert ok">{notice}</div>}
 
-      <form className="card stack" onSubmit={create}>
-        <h2>Start a poll</h2>
-        <label>
-          What needs deciding?
-          <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={140} placeholder="The washer is broken. Fix it or call maintenance?" />
-        </label>
-        <div className="stack">
+      {creating && (
+        <form className="card stack" onSubmit={create}>
+          <h2>Start a poll</h2>
+          <label>
+            What needs deciding?
+            <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={140} placeholder="The washer is broken. Fix it or call maintenance?" />
+          </label>
           {optionTexts.map((text, i) => (
             <label key={i}>
               Option {i + 1}
-              <input
-                value={text}
-                maxLength={60}
-                onChange={(e) => setOptionTexts((cur) => cur.map((t, j) => (j === i ? e.target.value : t)))}
-              />
+              <input value={text} maxLength={60} onChange={(e) => setOptionTexts((cur) => cur.map((t, j) => (j === i ? e.target.value : t)))} />
             </label>
           ))}
-        </div>
-        <div className="row wrap">
-          <button className="btn small" type="button" disabled={optionTexts.length >= 5} onClick={() => setOptionTexts((c) => [...c, ''])}>
+          <button type="button" className="btn small" disabled={optionTexts.length >= 5} onClick={() => setOptionTexts((c) => [...c, ''])}>
             Add option
           </button>
-          <button className="btn primary" type="submit">
+          {formError && <div className="alert error">{formError}</div>}
+          <button className="btn primary big" type="submit">
             Create poll
           </button>
-        </div>
-        {formError && <div className="alert error">{formError}</div>}
-      </form>
+        </form>
+      )}
 
-      {open.length === 0 && closed.length === 0 && <div className="card empty">No polls yet. Start one above.</div>}
-      {open.map((p) => (
-        <PollCard key={p.id} poll={p} />
-      ))}
-      {closed.length > 0 && <h2>Closed polls</h2>}
-      {closed.map((p) => (
-        <PollCard key={p.id} poll={p} />
-      ))}
+      {open.length === 0 && closed.length === 0 && (
+        <div className="card">
+          <EmptyState icon={VoteIcon} title="No polls yet" hint="Start one to settle a household problem." />
+        </div>
+      )}
+      {open.map(renderPoll)}
+      {closed.length > 0 && <div className="section-title">Closed polls</div>}
+      {closed.map(renderPoll)}
     </div>
   )
 }

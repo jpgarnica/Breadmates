@@ -21,6 +21,7 @@ export function initialsOf(name) {
 }
 
 // <Avatar name="Maya" /> or <Avatar userId="..." /> (looks the name up from the household).
+// Decorative: the person's name is always written next to it (or on the button that holds it), so screen readers skip it.
 export default function Avatar({ name, userId, size = 40, ring = false }) {
   const { nameOf } = useAuth()
   const label = name ?? (userId ? nameOf(userId) : '?')
@@ -28,8 +29,8 @@ export default function Avatar({ name, userId, size = 40, ring = false }) {
     <span
       className={`avatar ${ring ? 'ring' : ''}`}
       style={{ width: size, height: size, background: colorFor(label), fontSize: Math.round(size * 0.42) }}
-      role="img"
-      aria-label={label}
+      aria-hidden="true"
+      title={label}
     >
       {initialsOf(label)}
     </span>

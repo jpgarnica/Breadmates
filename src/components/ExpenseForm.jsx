@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Avatar from './Avatar.jsx'
 import { CATEGORIES } from '../lib/categories.js'
 import { formatCents, parseDollarsToCents, splitEvenly } from '../lib/money.js'
 
@@ -64,15 +65,15 @@ export default function ExpenseForm({ members, meId, initial = {}, onSave, onCan
 
   return (
     <form className="stack" onSubmit={submit}>
+      <label>
+        Description
+        <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={80} />
+      </label>
+      <label>
+        Amount (USD)
+        <input value={amountText} onChange={(e) => setAmountText(e.target.value)} inputMode="decimal" placeholder="0.00" />
+      </label>
       <div className="grid2">
-        <label>
-          Description
-          <input value={description} onChange={(e) => setDescription(e.target.value)} maxLength={80} />
-        </label>
-        <label>
-          Amount (USD)
-          <input value={amountText} onChange={(e) => setAmountText(e.target.value)} inputMode="decimal" placeholder="0.00" />
-        </label>
         <label>
           Paid by
           <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
@@ -95,34 +96,37 @@ export default function ExpenseForm({ members, meId, initial = {}, onSave, onCan
         </label>
       </div>
 
-      <div>
+      <div className="stack" style={{ gap: 8 }}>
         <strong>Split between</strong>
-        <div className="row wrap" style={{ marginTop: '0.4rem' }}>
+        <div className="person-chips">
           {members.map((m) => (
-            <label key={m.user_id} className="row" style={{ fontWeight: 600 }}>
+            <label key={m.user_id} className={`person-chip ${selected.includes(m.user_id) ? 'on' : ''}`}>
               <input type="checkbox" checked={selected.includes(m.user_id)} onChange={() => toggle(m.user_id)} />
+              <Avatar name={m.display_name} size={32} />
               {m.display_name}
             </label>
           ))}
         </div>
       </div>
 
-      <label className="row" style={{ fontWeight: 600 }}>
+      <label className="check-row">
         <input type="checkbox" checked={custom} onChange={(e) => setCustom(e.target.checked)} />
         Use custom amounts instead of an equal split
       </label>
 
       {custom && (
-        <div className="row wrap">
+        <div className="stack">
           {selected.map((id) => (
             <label key={id}>
-              {nameOf(id)}
+              <span className="who-line">
+                <Avatar name={nameOf(id)} size={28} />
+                {nameOf(id)}
+              </span>
               <input
                 value={customText[id] ?? ''}
                 onChange={(e) => setCustomText({ ...customText, [id]: e.target.value })}
                 inputMode="decimal"
                 placeholder="0.00"
-                style={{ width: '7rem' }}
               />
             </label>
           ))}
@@ -136,16 +140,14 @@ export default function ExpenseForm({ members, meId, initial = {}, onSave, onCan
       )}
 
       {error && <div className="alert error">{error}</div>}
-      <div className="row">
-        <button className="btn primary" type="submit" disabled={saving}>
-          {saving ? 'Saving…' : submitLabel}
+      <button className="btn primary big" type="submit" disabled={saving}>
+        {saving ? 'Saving…' : submitLabel}
+      </button>
+      {onCancel && (
+        <button className="btn ghost" type="button" onClick={onCancel} disabled={saving}>
+          Cancel
         </button>
-        {onCancel && (
-          <button className="btn" type="button" onClick={onCancel} disabled={saving}>
-            Cancel
-          </button>
-        )}
-      </div>
+      )}
     </form>
   )
 }

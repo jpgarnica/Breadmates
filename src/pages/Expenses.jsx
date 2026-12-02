@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import ExpenseForm from '../components/ExpenseForm.jsx'
+import { ListIcon, SparkleIcon } from '../components/icons.jsx'
+import { NoticeToast } from '../components/Toast.jsx'
+import { AvatarStack, CategoryIcon, EmptyState, Skeleton } from '../components/ui.jsx'
 import { parseExpenseText } from '../lib/api.js'
 import { SOURCE_LABELS } from '../lib/categories.js'
 import { addExpense, fetchLedger, useAsync } from '../lib/data.js'
 import { formatCents } from '../lib/money.js'
 import { useAuth } from '../lib/auth.jsx'
-
 import { ROOMMATES } from '../lib/roommates.js'
 
 const EXAMPLE = `I paid $63 at Kroger, split between me, ${ROOMMATES[1]}, and ${ROOMMATES[2]}.`
+const shortDate = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 export default function Expenses() {
   const { household, members, userId, nameOf } = useAuth()
@@ -70,18 +73,17 @@ export default function Expenses() {
 
   return (
     <div className="stack">
-      <div className="row between">
+      <NoticeToast text={notice} />
+      <div className="page-head">
         <h1>Expenses</h1>
         {!adding && (
-          <button className="btn primary" onClick={() => setAdding(true)}>
+          <button type="button" className="btn small primary" onClick={() => setAdding(true)}>
             Add expense
           </button>
         )}
       </div>
 
-      {notice && <div className="alert ok">{notice}</div>}
-
-      <div className="card stack">
+      <div className="card nl-box">
         <h2>Type it the way you would text it</h2>
         <textarea
           ref={textRef}
@@ -92,10 +94,11 @@ export default function Expenses() {
           aria-label="Describe the expense"
         />
         <div className="row wrap">
-          <button className="btn primary" onClick={readText} disabled={nlBusy}>
+          <button type="button" className="btn primary" onClick={readText} disabled={nlBusy}>
+            <SparkleIcon size={20} />
             {nlBusy ? 'Reading…' : 'Read it'}
           </button>
-          <button className="btn small" onClick={() => setNlText(EXAMPLE)} disabled={nlBusy}>
+          <button type="button" className="btn ghost small" onClick={() => setNlText(EXAMPLE)} disabled={nlBusy}>
             Use example
           </button>
         </div>
@@ -106,9 +109,13 @@ export default function Expenses() {
             <div className="row wrap">
               <strong>Check and confirm</strong>
               {preview.source === 'ai' ? (
-                <span className="badge ai">AI</span>
+                <span className="badge ai">
+                  <SparkleIcon size={14} /> AI
+                </span>
               ) : (
-                <span className="badge">Basic parser: AI unavailable</span>
+                <span className="badge">
+                  <SparkleIcon size={14} /> Basic parser: AI unavailable
+                </span>
               )}
             </div>
             {!p.amountCents && (
@@ -152,42 +159,39 @@ export default function Expenses() {
       )}
 
       {error && <div className="alert error">{error}</div>}
-      {loading && !data && <div className="muted">Loading expenses…</div>}
+      {loading && !data && <Skeleton rows={4} height={72} />}
 
       {data && (
         <div className="card">
           {data.expenses.length === 0 ? (
-            <div className="empty">No expenses yet. Add the first one above.</div>
+            <EmptyState icon={ListIcon} title="No expenses yet" hint="Tap the green + to add the first one." />
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>What</th>
-                  <th>Paid by</th>
-                  <th>Split between</th>
-                  <th className="num">Amount</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.expenses.map((e) => {
-                  const label = SOURCE_LABELS[e.source]
-                  const people = [...new Set(sharesFor(e.id).map((s) => nameOf(s.user_id)))]
-                  return (
-                    <tr key={e.id}>
-                      <td>{new Date(e.created_at).toLocaleDateString()}</td>
-                      <td>
-                        {e.description} <span className="badge">{e.category}</span>{' '}
-                        {label && <span className="badge ai">{label}</span>}
-                      </td>
-                      <td>{nameOf(e.paid_by)}</td>
-                      <td>{people.join(', ')}</td>
-                      <td className="num money">{formatCents(e.amount_cents)}</td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+            <div className="list">
+              {data.expenses.map((e) => {
+                const label = SOURCE_LABELS[e.source]
+                const people = [...new Set(sharesFor(e.id).map((s) => nameOf(s.user_id)))]
+                return (
+                  <div key={e.id} className="row-item expense-row">
+                    <CategoryIcon category={e.category} />
+                    <div className="row-main">
+                      <div className="row-title">{e.description}</div>
+                      <div className="row-sub">
+                        {nameOf(e.paid_by)} paid · {shortDate(e.created_at)} · {e.category}
+                      </div>
+                      {label && (
+                        <span className="badge ai" style={{ marginTop: 4 }}>
+                          {label}
+                        </span>
+                      )}
+                    </div>
+                    <div className="row-end">
+                      <span className="expense-amount">{formatCents(e.amount_cents)}</span>
+                      <AvatarStack names={people} size={26} max={3} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           )}
         </div>
       )}

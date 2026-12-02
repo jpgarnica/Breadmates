@@ -1,4 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
+import { PiggyIcon } from '../components/icons.jsx'
+import { NoticeToast } from '../components/Toast.jsx'
+import { EmptyState, Skeleton } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { billStatus, isValidISODate, todayISO } from '../lib/bills.js'
 import { contributeToFund, fetchFund, removePlan, savePlan, setFundGoal, useAsync } from '../lib/data.js'
@@ -21,8 +25,19 @@ export default function Fund() {
   const [payError, setPayError] = useState('')
   const [notice, setNotice] = useState('')
 
+  // If you already have a plan, the form shows it (amount, how often, next date) instead of the defaults.
+  const planRow = data?.plans.find((p) => p.user_id === userId)
+  const planSig = planRow ? `${planRow.amount_cents}|${planRow.frequency}|${planRow.next_due}` : ''
+  useEffect(() => {
+    if (!planRow) return
+    setPlanAmount((planRow.amount_cents / 100).toFixed(2))
+    setPlanFreq(planRow.frequency)
+    setPlanDue(planRow.next_due)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planSig])
+
   if (error) return <div className="alert error">{error}</div>
-  if (loading && !data) return <div className="muted">Loading…</div>
+  if (loading && !data) return <Skeleton rows={3} height={150} />
 
   const total = fundTotal(data.contributions)
   const pct = progressPercent(total, data.goalCents)
@@ -95,180 +110,168 @@ export default function Fund() {
     }
   }
 
+  const RADIUS = 88
+  const CIRC = 2 * Math.PI * RADIUS
+
   return (
     <div className="stack">
-      <div className="row between wrap">
+      <NoticeToast text={notice} />
+      <div className="page-head">
         <h1>Emergency Fund</h1>
-        <span className="badge sim">Simulated: no real money moves</span>
+        <span className="badge sim">Simulated</span>
       </div>
-      {notice && <div className="alert ok">{notice}</div>}
 
-      <div className="card stack">
-        <div className="row between wrap">
-          <div>
-            <div className="muted">Saved so far</div>
-            <div className="money" style={{ fontSize: '2.2rem' }}>{formatCents(total)}</div>
+      <div className="card ring-card">
+        <div className="ring" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress toward the fund goal">
+          <svg width="200" height="200" viewBox="0 0 200 200" aria-hidden="true">
+            <circle cx="100" cy="100" r={RADIUS} fill="none" stroke="#e8ebee" strokeWidth="18" />
+            <circle
+              cx="100"
+              cy="100"
+              r={RADIUS}
+              fill="none"
+              stroke="var(--green-500)"
+              strokeWidth="18"
+              strokeLinecap="round"
+              strokeDasharray={CIRC}
+              strokeDashoffset={CIRC * (1 - pct / 100)}
+            />
+          </svg>
+          <div className="ring-center">
+            <span className="ring-pct">{pct}%</span>
+            <span className="muted small-text">of the goal</span>
           </div>
-          <div style={{ textAlign: 'right' }}>
-            <div className="muted">Goal</div>
-            <div className="money" style={{ fontSize: '1.6rem' }}>{data.goalCents > 0 ? formatCents(data.goalCents) : 'Not set'}</div>
+        </div>
+        <div>
+          <div className="hero-num" style={{ fontSize: 40 }}>{formatCents(total)}</div>
+          <div className="muted">
+            saved{data.goalCents > 0 ? ` of ${formatCents(data.goalCents)}` : ''}
+            {data.goalCents > 0 && (total >= data.goalCents ? '. Goal reached!' : `. ${formatCents(data.goalCents - total)} to go.`)}
           </div>
+          {data.goalCents === 0 && <div className="muted">Set a goal so the house can see its progress.</div>}
         </div>
-        <div
-          className="bar"
-          style={{ height: '1.1rem' }}
-          role="progressbar"
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Progress toward the fund goal"
-        >
-          <div className="bar-fill" style={{ width: `${pct}%` }} />
-        </div>
-        <div className="muted">
-          {data.goalCents > 0
-            ? `${pct}% of the goal${total >= data.goalCents ? '. Goal reached!' : `. ${formatCents(data.goalCents - total)} to go.`}`
-            : 'Set a goal so the household can see its progress.'}
-        </div>
-        <form className="row wrap" onSubmit={saveGoal}>
-          <label>
+        <form className="stack" style={{ width: '100%' }} onSubmit={saveGoal}>
+          <label style={{ textAlign: 'left' }}>
             {data.goalCents > 0 ? 'Change the goal' : 'Set a goal'}
-            <input value={goalText} onChange={(e) => setGoalText(e.target.value)} inputMode="decimal" placeholder="1000.00" style={{ width: '9rem' }} />
+            <input value={goalText} onChange={(e) => setGoalText(e.target.value)} inputMode="decimal" placeholder="1000.00" />
           </label>
-          <button className="btn" type="submit" style={{ alignSelf: 'flex-end' }}>
+          <button className="btn" type="submit">
             Save goal
           </button>
         </form>
-        {goalError && <div className="alert error">{goalError}</div>}
+        {goalError && <div className="alert error" style={{ width: '100%' }}>{goalError}</div>}
       </div>
 
-      <div className="grid2">
-        <form className="card stack" onSubmit={submitPlan}>
-          <h2>Your recurring contribution</h2>
-          {myPlan ? (
-            <div className="muted">
-              Now: {formatCents(myPlan.amount_cents)} {myPlan.frequency}, next on {myPlan.next_due} (
-              {billStatus(myPlan.next_due, today).label.toLowerCase()})
-            </div>
-          ) : (
-            <div className="muted">You have no recurring contribution yet.</div>
-          )}
-          <div className="grid2">
-            <label>
-              Amount (USD)
-              <input value={planAmount} onChange={(e) => setPlanAmount(e.target.value)} inputMode="decimal" placeholder="25.00" />
-            </label>
-            <label>
-              How often
-              <select
-                value={planFreq}
-                onChange={(e) => {
-                  setPlanFreq(e.target.value)
-                  setPlanDue(e.target.value === 'weekly' ? addDays(today, 7) : addMonths(today, 1))
-                }}
-              >
-                <option value="monthly">Monthly</option>
-                <option value="weekly">Weekly</option>
-              </select>
-            </label>
-            <label>
-              Next contribution
-              <input type="date" value={planDue} onChange={(e) => setPlanDue(e.target.value)} />
-            </label>
-          </div>
-          {planError && <div className="alert error">{planError}</div>}
-          <div className="row wrap">
-            <button className="btn primary" type="submit">
-              {myPlan ? 'Update plan' : 'Save plan'}
-            </button>
-            {myPlan && (
-              <button className="btn danger" type="button" onClick={dropPlan}>
-                Remove plan
-              </button>
-            )}
-          </div>
-        </form>
+      <div className="section-title">Contribute now</div>
+      <form className="card stack" onSubmit={contribute}>
+        <p className="muted">
+          {myPlan
+            ? 'This counts as your contribution for this period, and your next due date moves forward.'
+            : 'A one-time contribution. Set a recurring plan below to get reminders.'}
+        </p>
+        <label>
+          Amount (USD)
+          <input
+            value={payText}
+            onChange={(e) => setPayText(e.target.value)}
+            inputMode="decimal"
+            placeholder={myPlan ? (myPlan.amount_cents / 100).toFixed(2) : '25.00'}
+          />
+        </label>
+        {payError && <div className="alert error">{payError}</div>}
+        <button className="btn primary big" type="submit">
+          Contribute now (Simulated)
+        </button>
+      </form>
 
-        <form className="card stack" onSubmit={contribute}>
-          <h2>Contribute now</h2>
-          <p className="muted">
-            {myPlan
-              ? 'This counts as your contribution for this period, and your next due date moves forward.'
-              : 'A one-time contribution. Set a recurring plan to get reminders.'}
-          </p>
-          <label>
-            Amount (USD)
-            <input
-              value={payText}
-              onChange={(e) => setPayText(e.target.value)}
-              inputMode="decimal"
-              placeholder={myPlan ? (myPlan.amount_cents / 100).toFixed(2) : '25.00'}
-            />
-          </label>
-          {payError && <div className="alert error">{payError}</div>}
-          <div>
-            <button className="btn primary" type="submit">
-              Contribute now (Simulated)
-            </button>
+      <div className="section-title">Your recurring contribution</div>
+      <form className="card stack" onSubmit={submitPlan}>
+        {myPlan ? (
+          <div className="alert ok">
+            Now: {formatCents(myPlan.amount_cents)} {myPlan.frequency}, next on {myPlan.next_due} (
+            {billStatus(myPlan.next_due, today).label.toLowerCase()})
           </div>
-        </form>
-      </div>
-
-      <div className="card">
-        <h2>Everyone's contributions</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Roommate</th>
-              <th>Plan</th>
-              <th>Next due</th>
-              <th className="num">Contributed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((m) => {
-              const plan = data.plans.find((p) => p.user_id === m.user_id)
-              const status = plan ? billStatus(plan.next_due, today) : null
-              return (
-                <tr key={m.user_id}>
-                  <td>{m.display_name}</td>
-                  <td>{plan ? `${formatCents(plan.amount_cents)} ${plan.frequency}` : 'No plan'}</td>
-                  <td>
-                    {plan ? (
-                      <>
-                        {plan.next_due}{' '}
-                        <span className={`badge ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`}>
-                          {status.label}
-                        </span>
-                      </>
-                    ) : (
-                      '—'
-                    )}
-                  </td>
-                  <td className="num money">{formatCents(perUser[m.user_id] ?? 0)}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      <div className="card">
-        <h2>Recent contributions</h2>
-        {data.contributions.length === 0 ? (
-          <div className="empty">No contributions yet.</div>
         ) : (
-          <table>
-            <tbody>
-              {data.contributions.slice(0, 8).map((c) => (
-                <tr key={c.id}>
-                  <td>{nameOf(c.user_id)}</td>
-                  <td>{new Date(c.created_at).toLocaleDateString()}</td>
-                  <td className="num money pos">+{formatCents(c.amount_cents)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <p className="muted">You have no recurring contribution yet.</p>
+        )}
+        <label>
+          Amount (USD)
+          <input value={planAmount} onChange={(e) => setPlanAmount(e.target.value)} inputMode="decimal" placeholder="25.00" />
+        </label>
+        <div className="two-col">
+          <label>
+            How often
+            <select
+              value={planFreq}
+              onChange={(e) => {
+                setPlanFreq(e.target.value)
+                setPlanDue(e.target.value === 'weekly' ? addDays(today, 7) : addMonths(today, 1))
+              }}
+            >
+              <option value="monthly">Monthly</option>
+              <option value="weekly">Weekly</option>
+            </select>
+          </label>
+          <label>
+            Next contribution
+            <input type="date" value={planDue} onChange={(e) => setPlanDue(e.target.value)} />
+          </label>
+        </div>
+        {planError && <div className="alert error">{planError}</div>}
+        <button className="btn primary big" type="submit">
+          {myPlan ? 'Update plan' : 'Save plan'}
+        </button>
+        {myPlan && (
+          <button className="btn ghost danger" type="button" onClick={dropPlan}>
+            Remove plan
+          </button>
+        )}
+      </form>
+
+      <div className="section-title">Everyone's contributions</div>
+      <div className="card">
+        <div className="list">
+          {members.map((m) => {
+            const plan = data.plans.find((p) => p.user_id === m.user_id)
+            const status = plan ? billStatus(plan.next_due, today) : null
+            return (
+              <div key={m.user_id} className="row-item">
+                <Avatar userId={m.user_id} size={44} />
+                <div className="row-main">
+                  <div className="row-title">{m.display_name}</div>
+                  <div className="row-sub">
+                    {plan ? `${formatCents(plan.amount_cents)} ${plan.frequency} · next ${plan.next_due}` : 'No plan yet'}
+                  </div>
+                  {status && (
+                    <span className={`badge ${status.state === 'overdue' ? 'late' : status.state === 'due-soon' ? 'soon' : ''}`} style={{ marginTop: 4 }}>
+                      {status.label}
+                    </span>
+                  )}
+                </div>
+                <span className="money">{formatCents(perUser[m.user_id] ?? 0)}</span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="section-title">Recent contributions</div>
+      <div className="card">
+        {data.contributions.length === 0 ? (
+          <EmptyState icon={PiggyIcon} title="No contributions yet" hint="Be the first to chip in." />
+        ) : (
+          <div className="list">
+            {data.contributions.slice(0, 8).map((c) => (
+              <div key={c.id} className="row-item" style={{ minHeight: 56 }}>
+                <Avatar userId={c.user_id} size={36} />
+                <div className="row-main">
+                  <div style={{ fontWeight: 600 }}>{nameOf(c.user_id)}</div>
+                  <div className="row-sub">{new Date(c.created_at).toLocaleDateString()}</div>
+                </div>
+                <span className="money pos">+{formatCents(c.amount_cents)}</span>
+              </div>
+            ))}
+          </div>
         )}
       </div>
     </div>
