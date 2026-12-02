@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import DeviceFrame from './components/DeviceFrame.jsx'
 import Layout from './components/Layout.jsx'
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 import Login from './pages/Login.jsx'
@@ -12,6 +13,7 @@ import Fund from './pages/Fund.jsx'
 
 export default function App() {
   return (
+    <DeviceFrame>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route
@@ -31,5 +33,6 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </DeviceFrame>
   )
 }

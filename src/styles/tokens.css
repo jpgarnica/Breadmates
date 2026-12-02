@@ -1,0 +1,52 @@
+/* Design tokens. Light mode only. Change a value here and the whole app follows. */
+:root {
+  color-scheme: light;
+
+  /* Color: one bright green accent, white, and near-black text */
+  --green-500: #00d64f; /* fills: buttons, the + button, progress */
+  --green-600: #00b844;
+  --green-700: #007a2e; /* green text on white (passes contrast) */
+  --green-100: #e3f9ec;
+  --green-50: #f1fcf5;
+  --ink: #0d0f12;
+  --ink-2: #3f454d;
+  --ink-3: #5f6670;
+  --line: #e4e7eb;
+  --bg: #f5f6f7;
+  --surface: #ffffff;
+  --on-green: #04210f; /* text on bright green */
+  --owe: #b93a0b; /* money you owe: warm red-orange (always paired with a text label) */
+  --owe-100: #ffefe7;
+  --warn-100: #fff4d6;
+  --warn-ink: #7a4b00;
+
+  /* Space */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* Radius */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  /* Shadow */
+  --shadow-sm: 0 1px 2px rgba(13, 15, 18, 0.06);
+  --shadow-md: 0 8px 24px rgba(13, 15, 18, 0.1);
+  --shadow-green: 0 6px 16px rgba(0, 214, 79, 0.45);
+  --shadow-frame: 0 30px 80px rgba(16, 24, 40, 0.28);
+
+  /* Type: system font stack. Never below 16px for anything you type into (stops iOS zoom). */
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --fs-caption: 14px;
+  --fs-body: 16px;
+  --fs-lead: 18px;
+  --fs-title: 22px;
+  --fs-hero: 44px; /* big balance numbers */
+}

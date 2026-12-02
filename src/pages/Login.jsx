@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
+import { APP_NAME } from '../config/app.js'
 import { useAuth } from '../lib/auth.jsx'
 import { supabaseConfigError, supabaseConfigured } from '../lib/supabase.js'
 import { DEMO_MODE, DEMO_NAMES, DEMO_PASSWORD, demoEmail } from '../lib/demoUsers.js'
@@ -37,8 +38,9 @@ export default function Login() {
   }
 
   return (
+    <div className="screen">
     <div className="page narrow">
-      <h1>RoomSplit</h1>
+      <h1>{APP_NAME}</h1>
       <p className="muted">Shared expenses for roommates. Class prototype with fictional data.</p>
 
       {!supabaseConfigured && (
@@ -90,6 +92,7 @@ export default function Login() {
           {!DEMO_PASSWORD && <p className="muted">Set DEMO_PASSWORD in .env to enable one-click login.</p>}
         </div>
       )}
+    </div>
     </div>
   )
 }

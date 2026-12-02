@@ -4,6 +4,7 @@
 import 'dotenv/config'
 import fs from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
+import { APP_NAME } from '../src/config/app.js'
 import { classifyKey, publicKeyProblem, secretKeyProblem } from '../src/lib/keys.js'
 import { formatCents } from '../src/lib/money.js'
 import { HOUSEHOLD_NAME, ROOMMATES, roommateEmail } from '../src/lib/roommates.js'
@@ -232,7 +233,7 @@ async function checkReceipt() {
   console.log(r.mismatchCents === 0 ? '        Items, tax and tip add up to the total.' : `        Warning: items, tax and tip are off by ${formatCents(Math.abs(r.mismatchCents))}.`)
 }
 
-console.log('RoomSplit doctor\n')
+console.log(`${APP_NAME} doctor\n`)
 checkNode()
 await checkEnvFile()
 checkVariables()

@@ -13,6 +13,7 @@
   --bad-bg: #fde8e6;
   --good-bg: #e2f5e9;
   font-size: 18px;
+  color-scheme: light;
 }
 
 * {
@@ -55,59 +56,12 @@ code {
   color: var(--bad);
 }
 
-.shell {
-  min-height: 100vh;
-}
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1.5rem;
-  background: var(--surface);
-  border-bottom: 2px solid var(--line);
-}
-.brand {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: var(--accent);
-}
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-.who {
-  font-weight: 700;
-}
 
-.nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-  padding: 0.5rem 1.5rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-.nav a {
-  padding: 0.5rem 0.9rem;
-  border-radius: 8px;
-  color: var(--ink);
-  text-decoration: none;
-  font-weight: 600;
-}
-.nav a.active {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.nav a:hover:not(.active) {
-  background: #e5e7eb;
-}
 
 .page {
   max-width: 1100px;
   margin: 0 auto;
-  padding: 1.25rem 1.5rem 3rem;
+  padding: 1rem 1rem 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;

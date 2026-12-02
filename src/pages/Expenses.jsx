@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import ExpenseForm from '../components/ExpenseForm.jsx'
 import { parseExpenseText } from '../lib/api.js'
 import { SOURCE_LABELS } from '../lib/categories.js'
@@ -14,6 +15,22 @@ export default function Expenses() {
   const { household, members, userId, nameOf } = useAuth()
   const { data, loading, error, reload } = useAsync(() => fetchLedger(household.id), [household.id])
   const [adding, setAdding] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const textRef = useRef(null)
+  const formCardRef = useRef(null)
+
+  // The "+" sheet can open this page ready to type, or with the manual form open.
+  useEffect(() => {
+    const open = location.state?.open
+    if (!open) return
+    if (open === 'manual') setAdding(true)
+    navigate(location.pathname, { replace: true, state: null })
+    setTimeout(() => {
+      if (open === 'type') textRef.current?.focus()
+      else formCardRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    }, 60)
+  }, [location, navigate])
   const [notice, setNotice] = useState('')
 
   // Natural-language entry
@@ -67,6 +84,7 @@ export default function Expenses() {
       <div className="card stack">
         <h2>Type it the way you would text it</h2>
         <textarea
+          ref={textRef}
           value={nlText}
           onChange={(e) => setNlText(e.target.value)}
           maxLength={500}
@@ -127,7 +145,7 @@ export default function Expenses() {
       </div>
 
       {adding && (
-        <div className="card">
+        <div className="card" ref={formCardRef}>
           <h2>New expense</h2>
           <ExpenseForm members={members} meId={userId} onSave={(payload) => save(payload)} onCancel={() => setAdding(false)} />
         </div>

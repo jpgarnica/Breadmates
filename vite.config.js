@@ -1,5 +1,12 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
+import { APP_NAME } from './src/config/app.js'
+
+// Replaces %APP_NAME% in index.html with the name from src/config/app.js.
+const appNameInHtml = () => ({
+  name: 'app-name-in-html',
+  transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%APP_NAME%', APP_NAME) },
+})
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
@@ -7,7 +14,7 @@ export default defineConfig(({ mode }) => {
   // The demo password is for the fake seed users, never a real account.
   const demoPassword = env.VITE_DEMO_MODE === 'true' ? env.DEMO_PASSWORD || '' : ''
   return {
-    plugins: [react()],
+    plugins: [react(), appNameInHtml()],
     define: { __DEMO_PASSWORD__: JSON.stringify(demoPassword) },
     server: {
       port: 5173,

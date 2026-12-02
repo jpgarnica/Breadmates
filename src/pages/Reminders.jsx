@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { APP_NAME } from '../config/app.js'
 import { useAuth } from '../lib/auth.jsx'
 import { addBill, deleteBill, fetchBills, markBillPaid, useAsync } from '../lib/data.js'
 import { billStatus, followingDueDate, isValidISODate, todayISO } from '../lib/bills.js'
@@ -88,7 +89,7 @@ export default function Reminders() {
         <button
           className="btn"
           disabled={!bills.length}
-          onClick={() => downloadFile('roomsplit-bills.ics', buildICS(bills))}
+          onClick={() => downloadFile(`${slug(APP_NAME)}-bills.ics`, buildICS(bills))}
         >
           Download all (.ics)
         </button>

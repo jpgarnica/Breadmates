@@ -1,0 +1,324 @@
+/* App shell: phone frame, header, scrolling screen, tab bar, bottom sheets. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  font-family: var(--font);
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ---- The phone. Fills a real phone; sits inside a frame on a laptop. ---- */
+.device {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+.device-content {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overflow: clip; /* clip, unlike hidden, can never be scrolled by focus or scripts */
+}
+
+@media (min-width: 600px) {
+  body {
+    background: #e3e6ea;
+  }
+  #root {
+    display: grid;
+    place-items: center;
+  }
+  .device {
+    width: auto;
+    height: 92vh;
+    height: 92dvh;
+    aspect-ratio: 390 / 844;
+    max-width: 96vw;
+    border: 10px solid #15181d;
+    border-radius: 52px;
+    box-shadow: var(--shadow-frame), 0 0 0 2px #2b3038;
+  }
+}
+
+/* ---- Header ---- */
+.app-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--space-2)) calc(var(--space-4) + env(safe-area-inset-right, 0px)) var(--space-2)
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  min-height: 56px;
+}
+.wordmark {
+  font-size: var(--fs-title);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.header-avatar {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--radius-pill);
+}
+
+/* ---- Scrolling screen (the tab bar stays put below it) ---- */
+.screen {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+.app-layout {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow: clip;
+}
+.screen .page {
+  max-width: none;
+  margin: 0;
+}
+/* Wide tables stay inside their card and scroll there, never the whole screen. */
+.screen .card {
+  overflow-x: auto;
+}
+
+/* ---- Avatar ---- */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+.avatar.ring {
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+/* ---- Tab bar ---- */
+.tabbar {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr 76px 1fr 1fr;
+  align-items: end;
+  padding: var(--space-2) var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--space-1) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-1) + env(safe-area-inset-right, 0px));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-3);
+  text-decoration: none;
+  cursor: pointer;
+}
+.tab.active {
+  color: var(--green-700);
+}
+.tab.active svg {
+  stroke-width: 2.6;
+}
+.tab-add {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: var(--space-2);
+  transform: translateY(-12px);
+  border: 0;
+  border-radius: 50%;
+  background: var(--green-500);
+  color: var(--on-green);
+  box-shadow: var(--shadow-green);
+  cursor: pointer;
+}
+.tab:focus-visible,
+.tab-add:focus-visible,
+.header-avatar:focus-visible,
+.sheet-option:focus-visible,
+.menu-item:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ---- Bottom sheet (stays inside the phone frame) ---- */
+.sheet-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(13, 15, 18, 0.45);
+  animation: fade-in 0.18s ease-out;
+}
+.sheet {
+  width: 100%;
+  max-height: 88%;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  outline: none;
+  animation: slide-up 0.22s ease-out;
+}
+.sheet-grabber {
+  width: 40px;
+  height: 5px;
+  margin: var(--space-1) auto var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--line);
+}
+.sheet-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-title);
+}
+.sheet-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.sheet-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.sheet-option:active {
+  background: var(--green-50);
+}
+.sheet-option-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--green-100);
+  color: var(--green-700);
+}
+.sheet-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sheet-option-text strong {
+  font-size: var(--fs-lead);
+}
+.sheet-option-text small {
+  font-size: var(--fs-caption);
+  color: var(--ink-3);
+}
+.chev {
+  margin-left: auto;
+  flex: none;
+  color: var(--ink-3);
+}
+
+/* ---- More menu ---- */
+.more-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-1) var(--space-4);
+}
+.more-name {
+  font-size: var(--fs-title);
+  font-weight: 800;
+}
+.more-house {
+  font-size: var(--fs-body);
+  color: var(--ink-3);
+}
+.menu-list {
+  display: flex;
+  flex-direction: column;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 56px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  font: inherit;
+  font-size: var(--fs-lead);
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+}
+.menu-item.danger {
+  color: var(--owe);
+  font-weight: 700;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-overlay,
+  .sheet {
+    animation: none;
+  }
+}

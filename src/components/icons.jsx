@@ -1,0 +1,25 @@
+// Small inline SVG icons (stroke style). No icon library needed.
+const base = { width: 24, height: 24, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+const make = (children) =>
+  function Icon({ size = 24, ...rest }) {
+    return (
+      <svg {...base} width={size} height={size} {...rest}>
+        {children}
+      </svg>
+    )
+  }
+
+export const HomeIcon = make(<><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10.5V20h13v-9.5" /></>)
+export const ListIcon = make(<><path d="M8 6h12M8 12h12M8 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>)
+export const PlusIcon = make(<path d="M12 5v14M5 12h14" strokeWidth="2.6" />)
+export const CartIcon = make(<><path d="M3 4h2.5l2 11h10.5l2-8H7" /><circle cx="9.5" cy="19.5" r="1.4" /><circle cx="17" cy="19.5" r="1.4" /></>)
+export const MenuIcon = make(<><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>)
+export const TypeIcon = make(<><rect x="3" y="6" width="18" height="12" rx="3" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></>)
+export const ScanIcon = make(<><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" /><path d="M8 12h8" /></>)
+export const PencilIcon = make(<><path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17v3Z" /><path d="m14.5 7.5 3 3" /></>)
+export const BellIcon = make(<><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15L6 17Z" /><path d="M10 21h4" /></>)
+export const VoteIcon = make(<><rect x="4" y="3" width="16" height="18" rx="3" /><path d="m8.5 12 2.5 2.5L16 9.5" /></>)
+export const PiggyIcon = make(<><path d="M19 11.5c0-3-3-5-7-5s-7 2-7 5c0 1.8 1 3.1 2.5 4V19h3v-1.5h3V19h3v-3.5c1.5-.9 2.5-2.200 2.500-4Z" /><path d="M15.500 10.500h.01" strokeWidth="3" /></>)
+export const ReceiptIcon = make(<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" /><path d="M9 8h6M9 12h6" /></>)
+export const ChevronIcon = make(<path d="m9 6 6 6-6 6" />)
+export const LogoutIcon = make(<><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4" /><path d="m15 8 4 4-4 4M19 12H9" /></>)
