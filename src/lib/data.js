@@ -22,7 +22,17 @@ export async function fetchLedger(householdId) {
     await supabase.from('payments').select('*').eq('household_id', householdId).order('created_at', { ascending: false }),
     'Loading payments'
   )
-  return { expenses, shares, payments }
+  const disputes = check(await supabase.from('expense_disputes').select('expense_id, user_id, reason, status'), 'Loading disputes')
+  return { expenses, shares, payments, disputes }
+}
+
+// Saves a dispute: the reason, an optional note, and the suggestion that was shown.
+export async function submitDispute({ expenseId, userId, reason, note, suggestion }) {
+  check(
+    await supabase.from('expense_disputes').insert({ expense_id: expenseId, user_id: userId, reason, note: note || null, ai_suggestion: suggestion || null, status: 'open' }),
+    'Saving dispute'
+  )
+  announceChange()
 }
 
 // shares: [{ userId, cents, itemName? }]. Shares must add up to amountCents.

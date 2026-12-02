@@ -4,6 +4,7 @@ import { parseExpense } from './expenseParse.js'
 import { aiDisabled, geminiConfigured } from './gemini.js'
 import { HttpError, route } from './http.js'
 import { parseReceipt } from './receiptParse.js'
+import { suggestDispute } from './suggestDispute.js'
 import { suggestResolution } from './suggestResolution.js'
 import { authenticate } from './supabaseAuth.js'
 
@@ -47,6 +48,15 @@ export function createApp() {
     route(async (req, res) => {
       const { token, members } = await authenticate(req)
       res.json(await suggestResolution({ pollId: req.body?.pollId, token, memberCount: members.length }))
+    })
+  )
+
+  app.post(
+    '/api/suggest-dispute',
+    route(async (req, res) => {
+      const { user, token, members } = await authenticate(req)
+      const { expenseId, reason, note } = req.body ?? {}
+      res.json(await suggestDispute({ expenseId, reason, note, token, user, members }))
     })
   )
 

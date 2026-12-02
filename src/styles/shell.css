@@ -485,3 +485,14 @@ button.bp-person:focus-visible { outline: 3px solid var(--ink); outline-offset: 
 .cal-line { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 .bp-bottom .btn { white-space: nowrap; }
 .bp-bottom { flex-wrap: wrap; }
+
+/* ---- Dispute options menu ---- */
+.options-menu { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-md); }
+.options-item { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: 0 var(--space-4); border: 0; border-top: 1px solid var(--line); background: none; font: inherit; font-weight: 600; text-align: left; color: var(--ink); cursor: pointer; }
+.options-item:first-child { border-top: 0; }
+.options-item:active { background: var(--green-50); }
+.options-item:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; }
+.options-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--green-100); color: var(--green-700); flex: none; }
+.options-label { flex: 1; }
+.dispute-link { display: inline-flex; align-items: center; gap: 6px; font-size: 15px; }
+.suggestion-box p { margin: 0; }

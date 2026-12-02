@@ -25,6 +25,7 @@ export default function Expenses() {
 
   const expenses = data?.expenses ?? []
   const shares = data?.shares ?? []
+  const disputes = data?.disputes ?? []
   const opened = expenses.find((e) => e.id === openId) ?? null
 
   return (
@@ -35,15 +36,15 @@ export default function Expenses() {
       {error && <div className="alert error">{error}</div>}
       {loading && !data && <Skeleton rows={4} height={64} />}
 
-      {data && view === 'activity' && <Activity expenses={expenses} shares={shares} userId={userId} nameOf={nameOf} onOpen={setOpenId} />}
+      {data && view === 'activity' && <Activity expenses={expenses} shares={shares} disputes={disputes} userId={userId} nameOf={nameOf} onOpen={setOpenId} />}
       {data && view === 'insights' && <Insights expenses={expenses} />}
 
-      <ExpenseDetail expense={opened} shares={shares} onClose={() => setOpenId(null)} />
+      <ExpenseDetail expense={opened} shares={shares} disputes={disputes} onClose={() => setOpenId(null)} />
     </div>
   )
 }
 
-function Activity({ expenses, shares, userId, nameOf, onOpen }) {
+function Activity({ expenses, shares, disputes, userId, nameOf, onOpen }) {
   if (expenses.length === 0) {
     return (
       <div className="card">
@@ -76,6 +77,7 @@ function Activity({ expenses, shares, userId, nameOf, onOpen }) {
                       <div className="row-title">
                         {e.description}
                         {label && <span className="badge ai tiny">{label}</span>}
+                        {disputes.some((d) => d.expense_id === e.id && d.status === 'open') && <span className="badge soon tiny">Disputed</span>}
                       </div>
                       <div className="row-sub">{nameOf(e.paid_by)} paid</div>
                     </div>

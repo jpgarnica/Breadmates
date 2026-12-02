@@ -34,3 +34,7 @@ export const UploadIcon = make(<><path d="M12 16V4M7 9l5-5 5 5" /><path d="M5 15
 export const TrashIcon = make(<><path d="M4 7h16M10 11v6M14 11v6" /><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></>)
 export const ArrowRightIcon = make(<path d="M5 12h14M13 6l6 6-6 6" />)
 export const GripIcon = make(<><circle cx="9" cy="6" r="1.4" /><circle cx="15" cy="6" r="1.4" /><circle cx="9" cy="12" r="1.4" /><circle cx="15" cy="12" r="1.4" /><circle cx="9" cy="18" r="1.4" /><circle cx="15" cy="18" r="1.4" /></>)
+export const UserMinusIcon = make(<><circle cx="9" cy="8" r="3.500" /><path d="M3 20c0-3.300 2.700-5.500 6-5.500s6 2.200 6 5.500M16 9h6" /></>)
+export const DollarIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M14.500 9.200c-.4-.9-1.400-1.400-2.500-1.400-1.500 0-2.500.8-2.500 1.900s1 1.600 2.500 2 2.500.9 2.500 2.100-1 2-2.500 2c-1.200 0-2.200-.5-2.600-1.500M12 6.500v1.300M12 16.200v1.300" /></>)
+export const SplitIcon = make(<><path d="M12 3v6M12 9 6 15v6M12 9l6 6v6" /></>)
+export const FlagIcon = make(<><path d="M5 21V4M5 4h11l-2 4 2 4H5" /></>)

@@ -10,6 +10,7 @@ const MEMBERS = [
   { user_id: 'rania', display_name: 'Rania' },
 ]
 
+const EXPENSE = '44444444-4444-4444-4444-444444444444'
 let supabase, gemini, api
 const geminiCalls = []
 let geminiBehavior = {} // model -> { status, body }
@@ -33,6 +34,15 @@ before(async () => {
     if (req.url.startsWith('/rest/v1/members')) {
       res.statusCode = ok ? 200 : 401
       return res.end(JSON.stringify(ok ? MEMBERS : []))
+    }
+    if (req.url.startsWith('/rest/v1/expenses')) {
+      res.statusCode = ok ? 200 : 401
+      const id = new URL(req.url, 'http://x').searchParams.get('id')
+      return res.end(JSON.stringify(ok && id === `eq.${EXPENSE}` ? [{ description: 'Taco Tuesday', amount_cents: 10500, paid_by: 'anthony' }] : []))
+    }
+    if (req.url.startsWith('/rest/v1/expense_shares')) {
+      res.statusCode = ok ? 200 : 401
+      return res.end(JSON.stringify(['juan', 'anthony', 'rania'].map((u) => ({ user_id: u, share_cents: 3500 }))))
     }
     if (req.url.startsWith('/rest/v1/polls')) {
       res.statusCode = ok ? 200 : 401
@@ -257,6 +267,40 @@ test('suggestion: AI failure gives the rule-based message', async () => {
   assert.equal(r.status, 200)
   assert.equal(r.body.source, 'basic')
   assert.match(r.body.suggestion, /Call maintenance/)
+})
+
+async function dispute(body, token = 'good') {
+  const res = await fetch(`${urlOf(api)}/api/suggest-dispute`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  })
+  return { status: res.status, body: await res.json() }
+}
+
+test('dispute: needs login, a valid reason and an existing expense', async () => {
+  geminiCalls.length = 0
+  assert.equal((await dispute({ expenseId: EXPENSE, reason: 'not_mine' }, null)).status, 401)
+  assert.equal((await dispute({ expenseId: EXPENSE, reason: 'nonsense' })).status, 400)
+  assert.equal((await dispute({ expenseId: 'bad id', reason: 'not_mine' })).status, 400)
+  assert.equal((await dispute({ expenseId: '55555555-5555-5555-5555-555555555555', reason: 'not_mine' })).status, 404)
+  assert.equal(geminiCalls.length, 0)
+})
+
+test('dispute: AI path returns a suggestion', async () => {
+  geminiBehavior = { 'model-a': aiReply({ suggestion: 'Remove yourself and split $105.00 between the other 2: $52.50 each.' }) }
+  const r = await dispute({ expenseId: EXPENSE, reason: 'not_mine', note: 'I was away' })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'ai')
+  assert.match(r.body.suggestion, /52\.50/)
+})
+
+test('dispute: AI unavailable gives the rule-based suggestion with exact numbers', async () => {
+  geminiBehavior = { 'model-a': { status: 429, body: {} }, 'model-b': { status: 500, body: {} } }
+  const r = await dispute({ expenseId: EXPENSE, reason: 'not_mine' })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.source, 'basic')
+  assert.match(r.body.suggestion, /remove you from this expense and split \$105\.00 between the other 2: \$52\.50 each/)
 })
 
 // ---- hardening ----

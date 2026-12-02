@@ -78,3 +78,20 @@ export async function suggestResolution(pollId, fallbackText) {
   }
   return { source: 'basic', suggestion: fallbackText }
 }
+
+// "Get a fair suggestion" on a disputed expense. Falls back to the rule-based text if the server cannot help.
+// Returns { source: 'ai' | 'basic', suggestion }.
+export async function suggestDispute({ expenseId, reason, note }, fallbackText) {
+  try {
+    const res = await fetch('/api/suggest-dispute', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ expenseId, reason, note }),
+      signal: AbortSignal.timeout(35000),
+    })
+    if (res.ok) return await res.json()
+  } catch {
+    // fall through to the rule-based message
+  }
+  return { source: 'basic', suggestion: fallbackText }
+}
