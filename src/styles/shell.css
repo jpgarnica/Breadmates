@@ -430,3 +430,29 @@ body {
 .tab.active { color: var(--green-700); background: var(--green-50); }
 .tab-slot { display: grid; place-items: center; }
 .tab-add { margin: 0; transform: translateY(-14px); width: 56px; height: 56px; }
+
+/* ---- Compact receipt assignment ---- */
+.rc-head { display: flex; align-items: center; gap: var(--space-2); }
+.rc-head input { flex: 1; min-width: 0; }
+.rc-list { padding: 0 var(--space-3); }
+.rc-row { display: flex; align-items: center; gap: 6px; min-height: 44px; border-bottom: 1px solid var(--line); }
+.rc-row.unassigned .rc-name { color: var(--owe); }
+.rc-row.dragging { opacity: 0.5; }
+.rc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 15px; }
+.rc-price { flex: none; font-variant-numeric: tabular-nums; font-size: 14px; color: var(--ink-2); }
+.rc-people { flex: none; display: flex; gap: 0; }
+.rc-av { position: relative; display: grid; place-items: center; width: 27px; height: 40px; padding: 0; border: 0; background: none; cursor: pointer; opacity: 0.28; }
+.rc-av.on { opacity: 1; }
+.rc-av:focus-visible { outline: 3px solid var(--ink); outline-offset: -2px; border-radius: var(--radius-sm); }
+.rc-row .drag-handle { width: 24px; height: 40px; margin: 0 -4px 0 0; border-radius: var(--radius-sm); }
+.rc-sum { padding: var(--space-2) 0; text-align: right; }
+.rc-meta { gap: var(--space-2); }
+.rc-meta select { min-height: 44px; }
+
+/* Sticky bar: everyone's running total. Drop an item on a person to give it to them alone. */
+.rc-bar { position: sticky; bottom: 0; z-index: 5; margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-7)); padding: var(--space-2) var(--space-3) var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -6px 16px rgba(13, 15, 18, 0.06); }
+.rc-totals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.rc-person { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; border-radius: var(--radius-md); border: 2px solid transparent; touch-action: none; }
+.rc-person.over { border-color: var(--green-500); background: var(--green-50); }
+.rc-person-name { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+.rc-person-total { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }

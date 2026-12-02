@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
-import { CameraIcon, GripIcon, TrashIcon, UploadIcon } from '../components/icons.jsx'
+import { CameraIcon, GripIcon, PencilIcon, TrashIcon, UploadIcon } from '../components/icons.jsx'
 import { NoticeToast } from '../components/Toast.jsx'
 import { parseReceiptImage } from '../lib/api.js'
 import { useAuth } from '../lib/auth.jsx'
@@ -18,6 +18,7 @@ export default function Receipts() {
   const plainRef = useRef(null) // plain upload (on phones, the system picker also offers the camera)
   const cameraRef = useRef(null) // opens the camera directly on phones
   const newRow = (name = '', priceText = '') => ({ id: nextId.current++, name, priceText })
+  const allIds = members.map((m) => m.user_id)
 
   const [file, setFile] = useState(null)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -40,6 +41,7 @@ export default function Receipts() {
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
+  const [editing, setEditing] = useState(false) // item names, prices, tax and tip
 
   useEffect(() => () => previewUrl && URL.revokeObjectURL(previewUrl), [previewUrl])
 
@@ -60,11 +62,13 @@ export default function Receipts() {
   function loadParsed(parsed, from) {
     setSource(from)
     setMerchant(parsed.merchant ?? '')
-    setRows(parsed.items.map((it) => newRow(it.name, centsToText(it.cents))))
+    const fresh = parsed.items.map((it) => newRow(it.name, centsToText(it.cents)))
+    setRows(fresh)
     setTaxText(centsToText(parsed.taxCents))
     setTipText(centsToText(parsed.tipCents))
     setPrintedTotal(from === 'ai' ? parsed.totalCents : null)
-    setAssign({})
+    setAssign(Object.fromEntries(fresh.map((r) => [r.id, allIds]))) // everyone shares every item until you change it
+    setEditing(false)
     setStarted(true)
     setNotice('')
   }
@@ -116,11 +120,13 @@ export default function Receipts() {
   function startManual() {
     setSource('manual')
     setMerchant('')
-    setRows([newRow(), newRow()])
+    const fresh = [newRow(), newRow()]
+    setRows(fresh)
     setTaxText('0.00')
     setTipText('0.00')
     setPrintedTotal(null)
-    setAssign({})
+    setAssign(Object.fromEntries(fresh.map((r) => [r.id, allIds])))
+    setEditing(true)
     setStarted(true)
   }
 
@@ -146,19 +152,17 @@ export default function Receipts() {
 
   const nameOf = (id) => members.find((m) => m.user_id === id)?.display_name ?? '?'
 
-  function addPerson(rowId, personId) {
-    setAssign((cur) => {
-      const list = cur[rowId] ?? []
-      return list.includes(personId) ? cur : { ...cur, [rowId]: [...list, personId] }
-    })
-  }
   function toggle(rowId, personId) {
     setAssign((cur) => {
       const list = cur[rowId] ?? []
       return { ...cur, [rowId]: list.includes(personId) ? list.filter((p) => p !== personId) : [...list, personId] }
     })
   }
-  const everyone = (rowId) => setAssign((cur) => ({ ...cur, [rowId]: members.map((m) => m.user_id) }))
+  const addRow = () => {
+    const row = newRow()
+    setRows((cur) => [...cur, row])
+    setAssign((cur) => ({ ...cur, [row.id]: allIds }))
+  }
   const updateRow = (id, patch) => setRows((cur) => cur.map((r) => (r.id === id ? { ...r, ...patch } : r)))
   const removeRow = (id) => {
     setRows((cur) => cur.filter((r) => r.id !== id))
@@ -197,7 +201,7 @@ export default function Receipts() {
     const d = dragRef.current
     if (!d || d.pointerId !== e.pointerId) return
     const zone = cancelled ? '' : zoneAt(e.clientX, e.clientY)
-    if (zone && items.some((it) => it.id === d.id)) addPerson(d.id, zone) // dropping on several people splits the item
+    if (zone && items.some((it) => it.id === d.id)) setAssign((cur) => ({ ...cur, [d.id]: [zone] })) // dropped on a person: only that person gets it
     dragRef.current = null
     setDrag(null)
     setDragOver('')
@@ -211,7 +215,7 @@ export default function Receipts() {
     const tick = () => {
       const d = dragRef.current
       const screen = document.querySelector('.screen')
-      if (d && d.moved && screen) {
+      if (d && d.moved && screen && !zoneAt(d.x, d.y)) {
         const r = screen.getBoundingClientRect()
         if (d.y < r.top + 80) screen.scrollTop -= 14
         else if (d.y > r.bottom - 80) screen.scrollTop += 14
@@ -242,7 +246,7 @@ export default function Receipts() {
         source: 'receipt',
         shares: result.rows.map((r) => ({ userId: r.userId, cents: r.cents, itemName: r.itemName })),
       })
-      setNotice(`Saved "${merchant.trim() || 'Receipt'}" for ${formatCents(total)}. Check the Dashboard for updated balances.`)
+      setNotice(`Saved "${merchant.trim() || 'Receipt'}" for ${formatCents(total)}. Balances are updated on Home.`)
       resetAll()
     } catch (err) {
       setSaveError(err.message)
@@ -252,14 +256,14 @@ export default function Receipts() {
   }
 
   return (
-    <div className="stack">
+    <div className="stack tight">
       <NoticeToast text={notice} />
       {drag && (
         <div className="drag-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
           {drag.label}
         </div>
       )}
-      <h1>Receipts</h1>
+      <h1 className="page-title">Receipts</h1>
 
       {!started && (
         <div className="card stack">
@@ -300,209 +304,134 @@ export default function Receipts() {
 
       {started && (
         <>
-          <div className="card stack">
-            <div className="row between wrap">
-              <div className="row wrap">
-                <h2>Items</h2>
-                {source === 'ai' && <span className="badge ai">AI</span>}
-                {source === 'sample' && <span className="badge">Sample data</span>}
-                {source === 'manual' && <span className="badge">Entered by hand</span>}
-              </div>
-              <button type="button" className="btn small ghost" onClick={resetAll}>
-                Start over
-              </button>
-            </div>
+          <div className="rc-head">
+            <input value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={60} aria-label="Store or restaurant" placeholder="Store or restaurant" />
+            {source === 'ai' && <span className="badge ai">AI</span>}
+            {source === 'sample' && <span className="badge">Sample</span>}
+            <button type="button" className="btn small ghost" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+              <PencilIcon size={18} /> {editing ? 'Done' : 'Edit'}
+            </button>
+          </div>
 
-            <label>
-              Store or restaurant
-              <input value={merchant} onChange={(e) => setMerchant(e.target.value)} maxLength={60} />
-            </label>
-
-            <div className="stack" style={{ gap: 8 }}>
+          {editing ? (
+            <div className="card stack tight">
               {parsedRows.map((r) => {
                 const bad = badRows.some((b) => b.id === r.id)
                 return (
                   <div key={r.id} className="item-edit">
-                    <input
-                      value={r.name}
-                      onChange={(e) => updateRow(r.id, { name: e.target.value })}
-                      maxLength={60}
-                      aria-label="Item name"
-                      placeholder="Item"
-                      style={bad ? { borderColor: 'var(--owe)' } : undefined}
-                    />
-                    <input
-                      value={r.priceText}
-                      onChange={(e) => updateRow(r.id, { priceText: e.target.value })}
-                      inputMode="decimal"
-                      aria-label="Item price"
-                      placeholder="0.00"
-                      style={{ textAlign: 'right', ...(bad ? { borderColor: 'var(--owe)' } : {}) }}
-                    />
+                    <input value={r.name} onChange={(e) => updateRow(r.id, { name: e.target.value })} maxLength={60} aria-label="Item name" placeholder="Item" style={bad ? { borderColor: 'var(--owe)' } : undefined} />
+                    <input value={r.priceText} onChange={(e) => updateRow(r.id, { priceText: e.target.value })} inputMode="decimal" aria-label="Item price" placeholder="0.00" style={{ textAlign: 'right', ...(bad ? { borderColor: 'var(--owe)' } : {}) }} />
                     <button type="button" className="icon-btn" onClick={() => removeRow(r.id)} aria-label="Remove item">
                       <TrashIcon size={22} />
                     </button>
                   </div>
                 )
               })}
-            </div>
-            <button type="button" className="btn small" onClick={() => setRows((cur) => [...cur, newRow()])}>
-              Add item
-            </button>
-
-            <div className="two-col">
-              <label>
-                Tax
-                <input value={taxText} onChange={(e) => setTaxText(e.target.value)} inputMode="decimal" />
-              </label>
-              <label>
-                Tip
-                <input value={tipText} onChange={(e) => setTipText(e.target.value)} inputMode="decimal" />
-              </label>
-            </div>
-
-            {badRows.length > 0 && <div className="alert error">Some rows need a name and a price above $0. They are outlined in red.</div>}
-            {!extrasOk && <div className="alert error">Tax and tip must be numbers, like 5.55.</div>}
-            {mismatch !== 0 && (
-              <div className="alert warn">
-                The receipt says {formatCents(printedTotal)}, but the items plus tax and tip add up to {formatCents(total)} (difference{' '}
-                {formatCents(Math.abs(mismatch))}). Fix an item, the tax or the tip. Saving uses {formatCents(total)}.
+              <button type="button" className="btn small" onClick={addRow}>
+                Add item
+              </button>
+              <div className="two-col">
+                <label>
+                  Tax
+                  <input value={taxText} onChange={(e) => setTaxText(e.target.value)} inputMode="decimal" />
+                </label>
+                <label>
+                  Tip
+                  <input value={tipText} onChange={(e) => setTipText(e.target.value)} inputMode="decimal" />
+                </label>
               </div>
-            )}
-          </div>
-
-          <div className="card summary-card">
-            <div className="summary-line">
-              <span className="muted">Items</span>
-              <span>{formatCents(subtotal)}</span>
+              <button type="button" className="btn small ghost" onClick={resetAll}>
+                Start over
+              </button>
             </div>
-            <div className="summary-line">
-              <span className="muted">Tax</span>
-              <span>{formatCents(taxCents ?? 0)}</span>
-            </div>
-            <div className="summary-line">
-              <span className="muted">Tip</span>
-              <span>{formatCents(tipCents ?? 0)}</span>
-            </div>
-            <div className="summary-line" style={{ alignItems: 'baseline' }}>
-              <span>Total</span>
-              <span className="summary-total">{formatCents(total)}</span>
-            </div>
-          </div>
-
-          <div className="card stack">
-            <h2>Who got what?</h2>
-            <p className="muted">Tap names under an item to share it. You can also drag an item by its grip onto a person. Tax and tip are split in proportion.</p>
-
-            <div className="zones">
-              {members.map((m) => {
-                const mine = assignedItems.filter((it) => (assign[it.id] ?? []).includes(m.user_id))
-                return (
-                  <div
-                    key={m.user_id}
-                    className={`dropzone ${dragOver === m.user_id ? 'over' : ''}`}
-                    data-zone={m.user_id}
-                  >
-                    <div className="who-line">
-                      <Avatar name={m.display_name} size={32} />
-                      {m.display_name}
-                    </div>
-                    <div className="dropzone-total">{formatCents(live.byUser[m.user_id] ?? 0)}</div>
-                    <div className="muted small-text zone-items">
-                      {mine.length === 0
-                        ? 'Drop items here'
-                        : mine
-                            .map((it) => {
-                              const n = (assign[it.id] ?? []).length
-                              return n > 1 ? `${it.name} (1/${n})` : it.name
-                            })
-                            .join(', ')}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-            <p className="muted small-text">
-              {totalsSoFar ? 'Totals so far include a share of tax and tip.' : 'Totals include a proportional share of tax and tip.'}
-            </p>
-
-            <div className="stack">
-              {items.length === 0 && <div className="empty">Add items above to assign them.</div>}
+          ) : (
+            <div className="card compact rc-list">
+              {items.length === 0 && <div className="muted">Tap Edit to add items.</div>}
               {items.map((it) => {
                 const people = assign[it.id] ?? []
                 return (
-                  <div
-                    key={it.id}
-                    className={`item-card ${people.length === 0 ? 'unassigned' : ''} ${drag?.itemId === it.id ? 'dragging' : ''}`}
-                  >
-                    <div className="item-head">
-                      <span>{it.name}</span>
-                      <span className="row">
-                        <span className="item-chip price-chip">{formatCents(it.cents)}</span>
-                        <span
-                          className="drag-handle"
-                          aria-hidden="true"
-                          title="Drag onto a person"
-                          onPointerDown={(e) => startDrag(e, it)}
-                          onPointerMove={moveDrag}
-                          onPointerUp={endDrag}
-                          onPointerCancel={(e) => endDrag(e, true)}
-                        >
-                          <GripIcon size={22} />
-                        </span>
-                      </span>
-                    </div>
-                    <div className="assign-buttons">
+                  <div key={it.id} className={`rc-row ${people.length === 0 ? 'unassigned' : ''} ${drag?.itemId === it.id ? 'dragging' : ''}`}>
+                    <span className="rc-name" title={it.name}>{it.name}</span>
+                    <span className="rc-price">{formatCents(it.cents)}</span>
+                    <span className="rc-people">
                       {members.map((m) => (
                         <button
                           key={m.user_id}
                           type="button"
-                          className={`assign-btn ${people.includes(m.user_id) ? 'on' : ''}`}
+                          className={`rc-av ${people.includes(m.user_id) ? 'on' : ''}`}
                           aria-pressed={people.includes(m.user_id)}
+                          aria-label={`${m.display_name} shares ${it.name}`}
                           onClick={() => toggle(it.id, m.user_id)}
                         >
-                          <Avatar name={m.display_name} size={30} />
-                          {m.display_name}
+                          <Avatar name={m.display_name} size={24} />
                         </button>
                       ))}
-                      <button type="button" className="assign-btn" onClick={() => everyone(it.id)}>
-                        Everyone
-                      </button>
-                    </div>
-                    {people.length === 0 && <div className="muted small-text">Unassigned</div>}
+                    </span>
+                    <span
+                      className="drag-handle"
+                      aria-hidden="true"
+                      title="Drag onto a person below"
+                      onPointerDown={(e) => startDrag(e, it)}
+                      onPointerMove={moveDrag}
+                      onPointerUp={endDrag}
+                      onPointerCancel={(e) => endDrag(e, true)}
+                    >
+                      <GripIcon size={20} />
+                    </span>
                   </div>
                 )
               })}
+              <div className="rc-sum muted small-text">
+                Items {formatCents(subtotal)} · Tax {formatCents(taxCents ?? 0)} · Tip {formatCents(tipCents ?? 0)}
+              </div>
             </div>
+          )}
 
-            <div className="grid2">
-              <label>
-                Paid by
-                <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
-                  {members.map((m) => (
-                    <option key={m.user_id} value={m.user_id}>
-                      {m.display_name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Category
-                <select value={category} onChange={(e) => setCategory(e.target.value)}>
-                  {CATEGORIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          {badRows.length > 0 && <div className="alert error">Some rows need a name and a price above $0. They are outlined in red.</div>}
+          {!extrasOk && <div className="alert error">Tax and tip must be numbers, like 5.55.</div>}
+          {mismatch !== 0 && (
+            <div className="alert warn">
+              The receipt says {formatCents(printedTotal)}, but the items plus tax and tip add up to {formatCents(total)} (difference {formatCents(Math.abs(mismatch))}). Fix an item, the tax or the tip. Saving uses {formatCents(total)}.
             </div>
+          )}
 
-            {unassigned.length > 0 && items.length > 0 && (
-              <div className="alert warn">Unassigned: {unassigned.map((i) => i.name).join(', ')}</div>
-            )}
-            {saveError && <div className="alert error">{saveError}</div>}
-            <button type="button" className="btn primary big" onClick={save} disabled={saving}>
+          <div className="grid2 rc-meta">
+            <label>
+              Paid by
+              <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+                {members.map((m) => (
+                  <option key={m.user_id} value={m.user_id}>
+                    {m.display_name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Category
+              <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                {CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {unassigned.length > 0 && items.length > 0 && <div className="alert warn">Unassigned: {unassigned.map((i) => i.name).join(', ')}</div>}
+          {saveError && <div className="alert error">{saveError}</div>}
+
+          <div className="rc-bar">
+            <div className="rc-totals">
+              {members.map((m) => (
+                <div key={m.user_id} className={`rc-person ${dragOver === m.user_id ? 'over' : ''}`} data-zone={m.user_id}>
+                  <Avatar name={m.display_name} size={32} />
+                  <span className="rc-person-name">{m.display_name}</span>
+                  <span className="rc-person-total">{formatCents(live.byUser[m.user_id] ?? 0)}</span>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="btn primary" onClick={save} disabled={saving}>
               {saving ? 'Saving…' : `Save expense (${formatCents(total)})`}
             </button>
           </div>
