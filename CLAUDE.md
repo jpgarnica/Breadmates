@@ -6,7 +6,7 @@ AI-powered expense manager for 5 fictional roommates in one household. Class pro
 React + Vite + react-router-dom (JavaScript, no TypeScript). Supabase (Postgres + email/password auth). Express server in /server calls Google Gemini (free tier). Vite proxies /api to the server. `npm run dev` starts both.
 
 ## Features, in build order
-1. Households, expenses, balances, simulated settle-up
+1. Households, expenses, balances, settle-up (records only)
 2. Natural-language expense entry
 3. Receipt upload with drag-and-drop item assignment
 4. Shared shopping list (no pool: removed on purpose, expenses cover it)
@@ -17,7 +17,7 @@ Skipped on purpose: autopay, utility usage warnings, move-out settlement.
 
 ## Hard rules
 - Free-tier AI only. No paid APIs.
-- No real payments. Anything about paying or settling is simulated and labeled "Simulated".
+- No real payments. Settling up and the emergency fund only record entries. The UI never says "Simulated" or shows demo disclaimers; the only demo wording is the menu item "Switch roommate (demo)".
 - No real personal, financial or health data. All data is fictional.
 - Keys live only in .env and are never committed.
 - The Gemini key never appears in frontend code. The server verifies the Supabase token before any AI call.

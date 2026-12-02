@@ -12,8 +12,8 @@
 - [ ] `npm run doctor`. Every line should be PASS. Fix any FAIL using the hint on the line below it. A SKIP for `SUPABASE_DB_URL` is fine.
 - [ ] `npm run dev`, then open http://localhost:5173.
 - [ ] Test **one natural-language entry**: tap the **Maaz** chip, tap the green **+**, then **Type it**, type `I paid $63 at Kroger, split between me, Anthony, and Rania.`, tap **Read it**, then **Confirm and save**. Note whether the badge says **AI** or **Basic parser**.
-- [ ] Test **one receipt**: tap **+**, then **Scan receipt**, then **Try the sample receipt image**. Assign two or three items (tap names, or drag an item's grip onto a person) and confirm the totals show. You do not need to save.
-- [ ] Run `npm run seed:reset` again so the demo starts clean, then reload the page, open **More**, and tap **Log out**.
+- [ ] Test **one receipt**: tap **+**, then **Scan receipt**, then **Try the sample receipt image**. Tap a few avatars, or drag an item's grip onto a person in the bottom bar, and confirm the totals change. You do not need to save.
+- [ ] Run `npm run seed:reset` again so the demo starts clean, then reload the page, tap your avatar (top right), and tap **Log out**.
 - [ ] **Test the phone once** if you plan to show one: run `npm run dev:phone`, open the printed address on the phone, log in, and add one expense. The laptop with the phone-shaped frame is the main plan. A real phone is a bonus, so do not depend on it.
 
 **Right before you present**
@@ -33,24 +33,26 @@ If the whole page fails to load, check the Terminal window. If it shows an error
 
 To practise this on purpose, set `AI_DISABLED=true` in `.env`, restart `npm run dev`, and run the script. Set it back to `false` afterward.
 
-## Demo script (about 5 minutes)
+## Demo script (about 10 minutes)
 
-All data is fictional and all payments are simulated. Say that once near the start. Everything below uses the bottom tab bar and the green **+** button.
+Say once near the start: this is a class prototype with fictional people and data, and settling up only records entries. Everything below uses the bottom tab bar, the raised green **+**, and your avatar (top right).
 
-**Seeded data to expect:** household "Comet Common Apartments" with Juan, Anthony, Rania, Maaz and Abdullah. Rent is due in 2 days, Electric is 1 day overdue. The pool holds $60.00. One poll is open about a noisy washing machine, with one vote (Anthony, "Call maintenance"). The emergency fund goal is $1,000.
+**Seeded data to expect:** household "Comet Common Apartments, Unit 3301" with Juan, Anthony, Rania, Maaz and Abdullah, with expenses from last month and this month. Rent is due in 3 days (3 of 5 paid), Electric is 2 days overdue (2 of 5 paid), Internet is due in 9 days (4 of 5 paid). The shopping list has 3 items to buy and one bought item ("Dish sponges"). One poll is open about a noisy washing machine, with one vote (Anthony, "Call maintenance"). The emergency fund goal is $1,000.
 
 | Time | Who | What to tap | What to say | If something fails |
 |------|-----|-------------|-------------|--------------------|
-| 0:00 | Maaz | On the login screen, tap the **Maaz** chip. Point at the big balance number (green means you are owed, red-orange means you owe, and the words say which) and at the yellow bills card. | "Roommates lose track of who owes what. This is Maaz's home screen: her balance and what is due." | If login fails, run `npm run seed` and reload. |
-| 0:30 | Maaz | Tap the green **+**, then **Type it**. Type exactly: `I paid $63 at Kroger, split between me, Anthony, and Rania.` Tap **Read it**. Point at the badge and the filled-in fields. Tap **Confirm and save**. | "She types it like a text message. The AI finds the amount, who paid, the category and who shares it. She confirms before anything is saved." | If the badge says *Basic parser: AI unavailable*, say "the AI is offline, so the built-in rules took over" and continue. The result is the same. |
-| 1:30 | Maaz | Tap **+**, then **Scan receipt**, then **Try the sample receipt image**. Under **Chips & Queso**, tap Anthony, Juan and Rania. Drag another item's grip (the dots) onto a roommate. Tap names for the rest (**Everyone** shares an item with all). Point at each person's running total, then tap **Save expense**. | "For restaurant bills, take a photo. Everyone pays for what they ate, and tax and tip are shared in proportion. Shared dishes split between whoever you tap or drop them on." | If the AI cannot read it, tap **Load sample receipt data (no AI)** and continue. Tapping names always works, even if dragging is awkward. |
-| 2:45 | Maaz | Tap **Home**. Point at **Your payments**, the new Kroger line in **Recent activity**, and **Who pays whom**. If Maaz owes someone, tap **Pay (Simulated)**. | "Balances update at once. The app shows the fewest payments to settle everyone. Paying here is simulated, so no real money moves." | None needed. |
-| 3:15 | Maaz | Tap **Shopping**. Add "Dish soap". Tap **Buy**, enter `100`, and tap **Mark bought** to show the pool message. Change it to `12.99` and tap **Mark bought** again. | "The house pool pays for shared items. It can never go below zero." | None needed. |
-| 3:50 | Maaz | Tap **More**, then **Bills and Reminders**. Tap **Add to calendar** on Rent. | "Each bill downloads as a calendar file for Apple or Google Calendar, with an alert the day before." | If the download is blocked, skip it and point at the **Overdue** label on Electric instead. |
-| 4:15 | Maaz, then Abdullah | Tap **More**, then **Votes**. Tap **Call maintenance**, then **Ask AI for a suggestion**. Tap **More**, then **Log out**, then tap the **Abdullah** chip. Tap **More**, **Votes**, and **Call maintenance**. | "Household problems get a vote. More than half the house agreeing closes the poll on its own. The AI only suggests, the vote decides." | If the suggestion says *Basic: AI unavailable*, say "this is the rule-based fallback". The vote and auto-close do not need AI. |
-| 4:50 | Abdullah | Tap **More**, then **Emergency Fund**. Type `20` in **Contribute now** and tap **Contribute now (Simulated)**. Point at the progress ring. | "Roommates build a shared emergency fund with a goal and a progress ring." | None needed. |
+| 0:00 | Maaz | On the login screen tap the **Maaz** chip. Point at the big balance (green means you are owed, red-orange means you owe, and the words say which), the **Settle** row, **Coming up** and **Latest**. | "Roommates lose track of who owes what. This is Maaz's home screen: the balance, who to pay, what is due, and the latest expenses. No scrolling." | If login fails, run `npm run seed` and reload. |
+| 1:00 | Maaz | Tap the green **+**, then **Type it**. Type: `I paid $63 at Kroger, split between me, Anthony, and Rania.` Tap **Read it**. Point at the badge and the filled-in fields. Tap **Confirm and save**. | "She types it like a text message. The AI finds the amount, who paid, the category and who shares it. She confirms before anything is saved." | If the badge says *Basic parser: AI unavailable*, say the fallback line from the checklist. It still works. |
+| 2:00 | Maaz | Tap **Expenses**. Point at the day groups and the "you owe / you're owed" lines. Tap the new Kroger row to show who paid and each share. | "Every expense shows what it means for you. Tap one to see the split." | None needed. |
+| 2:45 | Maaz | In the Kroger detail (or any expense you are on), tap **Dispute**, then **Not my purchase**. Type a short note, tap **Get a fair suggestion**, point at the badge and the preview, then tap **Submit dispute**. | "If a roommate thinks an expense is wrong, they dispute it. The AI suggests a fair fix and the roommate confirms it. If the AI is offline, a simple rule gives the suggestion. The row now shows Disputed." | If the badge says *Basic parser: AI unavailable*, that is the rule-based suggestion. It is still correct. |
+| 3:45 | Maaz | Tap **Insights**. Point at the donut, the legend and the "vs last month" chip. Tap **Activity** to go back. | "A quick view of where the household's money goes, and how this month compares." | None needed. |
+| 4:15 | Maaz | Tap **+**, then **Scan receipt**, then **Try the sample receipt image**. Everyone shares every item at first. Tap two avatars on one item to remove them. Drag another item's grip (the dots) down onto a person in the bar at the bottom. Point at each person's running total, then tap **Save expense**. | "For restaurant bills, take a photo. Everyone pays for what they ate, and tax and tip are shared in proportion. The totals always add up to the receipt." | If the AI cannot read it, tap **Load sample receipt data (no AI)**. |
+| 6:00 | Maaz | Tap **Shopping**. Tap the circle next to "Laundry detergent", then tap **Add as expense**, enter `12.99`, and save. Point at the **Expense added** tag. | "We tried a shared money pool and removed it, because it duplicated expenses. Now a bought item becomes a normal expense with one tap." | None needed. |
+| 7:00 | Maaz | Tap **More**, then **Bills and calendar**. Point at the cards, then tap **Mark my share paid** on Electric and watch the avatars update. Tap a faded avatar to nudge. Tap **Add to calendar**. | "Each bill shows your share, who has paid, and how many days are left. Add to calendar downloads a file for Apple or Google Calendar." | If the download is blocked, skip it and point at the **2 days overdue** text. |
+| 8:15 | Maaz, then Abdullah | Tap **More**, then **Polls**. Tap **Call maintenance**, then **Ask AI for a suggestion**. Tap your avatar, then **Switch roommate (demo)**, then **Abdullah**. Tap **More**, **Polls**, **Call maintenance**. | "Household problems get a vote. More than half the house agreeing closes the poll on its own. The AI only suggests, the vote decides." | If the suggestion says *Basic parser*, that is the rule-based suggestion. |
+| 9:15 | Abdullah | Tap **More**, then **Emergency fund**. Tap **Contribute now**, type `20`, and confirm. Point at the progress ring. | "Roommates build a shared emergency fund with a goal and a progress ring." | None needed. |
 
-**Wrap up (5:00):** hand over to the business case.
+**Wrap up (10:00):** hand over to the business case.
 
 ## Run on a real phone
 
@@ -79,6 +81,7 @@ Good to know:
 ## Likely questions
 
 - **Is the AI real?** Yes. The server calls Google's Gemini free tier. If it is unavailable, every AI feature has a plain fallback and a badge shows which one ran.
-- **Is any real money or data used?** No. All people and amounts are fictional, and payments, the pool and the fund are simulated.
-- **Why can't the pool go negative?** The app checks first, and the database also refuses it as a second guard.
+- **Is any real money or data used?** No. All people and amounts are fictional. Settling up and the emergency fund only record entries, and no payment service is connected.
+- **Why is there no shared money pool?** We tried one and removed it on purpose. It duplicated what expenses already do, so a bought shopping item now becomes a normal expense.
+- **What does the dispute do?** It saves the reason, an optional note and the suggestion that was shown, and marks the expense Disputed. There are no chat threads. The roommates still edit or delete the expense themselves.
 - **How are odd cents handled?** Money is stored as whole cents. Extra cents go to the same people in a fixed order, so every split adds up exactly.

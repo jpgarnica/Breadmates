@@ -4,33 +4,35 @@ An AI-assisted roommate expense manager for a household of 5 fictional roommates
 
 It is a **phone-first web app**. On a phone it fills the screen. On a laptop (for example on a projector) it sits inside a centered phone-shaped frame, so it looks the same everywhere. It is still a normal React and Vite website: nothing to install on a phone.
 
-**Everything is fictional.** All people, receipts and amounts are made up. Payments and the emergency fund are **simulated**: no real money moves, and no real payment service is connected.
+**Everything is fictional.** All people, receipts and amounts are made up. This is a class prototype: settling up and the emergency fund only record entries. No real money moves, and no real payment service is connected.
 
 ## What it does
 
-1. **Expenses and balances.** Add expenses, see who owes whom, and settle up with a simulated payment.
+1. **Expenses and balances.** Add expenses, see who owes whom on **Home**, and tap **Settle** to record a payment. **Expenses** has an **Activity** list (grouped by day, with "you owe" and "you're owed" lines) and an **Insights** view (donut chart by category and a comparison with last month).
 2. **Natural-language entry.** Type "I paid $63 at Kroger, split between me, Anthony, and Rania" and the app fills in the amount, payer, category and people.
-3. **Receipts.** Upload a receipt, then drag each item to the people who got it. Tax and tip are shared in proportion.
+3. **Receipts.** Scan a receipt (photos are shrunk before upload). Every item is one compact row. Tap the avatars to choose who shares it, or drag the row onto a person in the sticky bar at the bottom. The bar shows everyone's running total, with tax and tip shared in proportion.
 4. **Shopping list.** A shared "To buy" list. Check items off when bought, then tap **Add as expense** to split the cost. (Design decision: we considered a shared money pool and removed it because it duplicated what expenses already do.)
-5. **Reminders.** Bill due dates with overdue warnings, plus `.ics` files for Apple or Google Calendar.
-6. **Voting.** Roommates vote on household problems. A poll closes when more than half the household agrees.
-7. **Emergency fund.** A goal, recurring contributions per person, and a progress bar.
+5. **Bills.** Each bill is a card that shows your share, "3 of 5 paid" with avatars, a friendly "3 days left", and a **Mark my share paid** button. **Add to calendar** downloads an `.ics` file for Apple or Google Calendar.
+6. **Polls.** Roommates vote on household problems. A poll closes when more than half the household agrees.
+7. **Emergency fund.** A goal, recurring contributions per person, and a progress ring.
+8. **Disputes.** Open an expense, tap **Dispute**, pick what is wrong, and get a fair suggestion (AI, or a built-in rule if AI is unavailable). Submit it and the expense shows a **Disputed** tag.
 
 Left out on purpose: autopay, utility usage warnings, and move-out settlement.
 
 ## Using the app
 
-The bottom tab bar has **Home**, **Expenses**, a big green **+**, **Shopping**, and **More**.
+The bottom tab bar has **Home**, **Expenses**, a raised green **+**, **Shopping**, and **More**.
 
-- **+** opens a sheet with three ways to add an expense: **Type it** (a sentence), **Scan receipt**, or **Add manually**.
-- **More** holds your name and household, **Bills and Reminders**, **Votes**, **Emergency Fund**, **Receipts**, and **Log out**.
-- On a receipt, tap names under each item to share it, or drag an item's grip (the dots) onto a person. Both work with a mouse and with a finger.
+- **+** opens a sheet with three ways to add an expense: **Type it** (a sentence), **Scan receipt**, or **Add manually**. It is the only place expenses are added.
+- **More** holds the features: **Bills and calendar**, **Polls**, **Emergency fund** and **Receipts**.
+- Tap your **avatar** (top right) for your profile: your name and household, **Switch roommate (demo)** (one tap to become another roommate, handy for demos), and **Log out**.
+- Tap any expense to see who paid and each person's share. Every delete asks "Delete this ...?" first.
 
-Screenshots of every page are in `docs/screenshots/`. How the build went, and what is still untested, is in `ITERATION_LOG.md`.
+Screenshots are in `docs/screenshots/`. How the build went, and what is still untested, is in `ITERATION_LOG.md`.
 
 ## How the AI works
 
-The AI parts are natural-language entry, receipt reading, and the poll suggestion. Each one has a plain, no-AI path that works on its own, and the screen shows a badge saying which path ran ("AI" or "Basic parser: AI unavailable").
+The AI parts are natural-language entry, receipt reading, the poll suggestion, and the dispute suggestion. Each one has a plain, no-AI path that works on its own, and the screen shows a badge saying which path ran ("AI" or "Basic parser: AI unavailable").
 
 - The browser never sees the Gemini key. It calls a small local server (`/server`), which checks the Supabase login token and then calls Google Gemini.
 - The server tries `GEMINI_MODEL`, then `GEMINI_MODEL_FALLBACK` once, then gives up so the basic path can take over.
@@ -40,6 +42,12 @@ The AI parts are natural-language entry, receipt reading, and the poll suggestio
 ## Stack
 
 React + Vite, Supabase (Postgres and email/password login), Express, Google Gemini free tier. JavaScript only. Money is stored as whole cents.
+
+## Upgrading from an earlier version (v2 to v3)
+
+1. Open your Supabase project, then **SQL Editor**, paste the whole of `supabase/schema.sql`, and press **Run**. If Supabase asks whether to enable row level security, choose **Run and enable RLS**. The file is safe to run again and keeps your data. It adds the unit number, who has paid each bill, disputes, and the link from a shopping item to its expense.
+2. `npm install`, then `npm run seed:reset` (the roommates are now Juan, Anthony, Rania, Maaz and Abdullah in "Comet Common Apartments").
+3. `npm run doctor`, then `npm run dev`.
 
 ## Setup
 
@@ -155,7 +163,7 @@ The page title, login screen, header, install manifest and icons all follow. `np
 
 ## Testing
 
-`npm test` covers the money math, balances, settle-up, the basic parser, receipts, bills, the calendar file, voting, the fund, and the API server (using fake Supabase and Gemini servers). The manual checklist is in `TEST_CASES.md`.
+`npm test` covers the money math, balances, settle-up, the basic parser, receipts, bills and bill shares, the calendar file, voting, the fund, friendly dates, insights, dispute rules, photo sizing, and the API server (using fake Supabase and Gemini servers). The manual checklist is in `TEST_CASES.md`.
 
 ## Troubleshooting
 

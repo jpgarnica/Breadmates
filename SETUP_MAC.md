@@ -1,6 +1,6 @@
 # Set up PayUp on a Mac
 
-This guide assumes nothing is installed. It takes about 20 minutes. Everything in the app is fictional, and payments are simulated.
+This guide assumes nothing is installed. It takes about 20 minutes. Everything in the app is fictional, and nothing moves real money.
 
 You will need:
 - The `roommate-app.zip` file.
@@ -107,9 +107,15 @@ npm run doctor
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser. Click one of the roommate buttons to log in.
+Open **http://localhost:5173** in your browser. Click one of the roommate buttons to log in. To log out or switch roommate later, tap your avatar in the top right.
 
 To stop the app, go to Terminal and press **Control + C**.
+
+## Already set up an earlier version? (v2 to v3)
+
+1. In Supabase, open **SQL Editor**, open `supabase/schema.sql` from the new folder in a text editor, copy everything, paste it in, and press **Run**. If Supabase asks about row level security, choose **Run and enable RLS**. It is safe to run again and keeps your data.
+2. In Terminal, in the project folder: `npm install`, then `npm run seed:reset`, then `npm run doctor`, then `npm run dev`.
+3. The doctor line "households.unit column exists" tells you whether step 1 worked.
 
 ## Next time
 

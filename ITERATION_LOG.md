@@ -153,3 +153,68 @@ Two things were found and not fixed:
 - **Real Supabase and real Gemini**, as in version 1.
 - The contrast check only covers text on solid backgrounds. Screen readers were not used. Only the structure was checked.
 - This log entry is part of the last commit, so that commit is not in the table above.
+
+## Iteration 2 (v3): what our group asked for, and what changed
+
+Feedback came from the group's review of the v2 screens and the reference board (a Cash App style money tab, a dark finance app, poll cards, a poll result card, an options menu, and screenshots of problems in our own app). Each row is one request and what we did about it.
+
+| Feedback from the group | What changed |
+|-------------------------|--------------|
+| "The names and the apartment look made up." | The roommates are now Juan, Anthony, Rania, Maaz and Abdullah, in "Comet Common Apartments, Unit 3301". The header shows the apartment and unit, and avatars use the same colors everywhere. `seed:reset` also cleans up the old Maya, Dev and Maple Street data. |
+| "Words like Simulated make it feel fake." | Every "Simulated" label, fake-payment disclaimer and demo note was removed from the screens. Settle buttons just say **Settle**. The only demo wording left is the menu item "Switch roommate (demo)". |
+| "The More menu is a mess. Profile, log out and features are all mixed." | **More** now lists only features. Your avatar opens a profile sheet with your name, **Switch roommate (demo)** (one tap), and **Log out**. |
+| "Home needs too much scrolling." | Home was rebuilt as one short screen: your balance, who to pay (with **Settle**), the next two bills, the latest three expenses and a shopping count. The tab bar has five equal columns and a raised **+**. |
+| "Adding an expense is scattered over several pages." | The green **+** is now the only way to add: **Type it**, **Scan receipt** or **Add manually**, each opening in a sheet. |
+| "Expenses is one long list." | **Expenses** has an **Activity | Insights** toggle. Activity is grouped by day and says what each expense means for you ("you owe $14.03"). Tapping a row shows who paid and each person's share. Insights shows a donut by category and a "3% less than last month" chip. |
+| "Receipt items are huge cards. Assigning takes forever." | Items are one-line rows with five tappable avatars (everyone by default). A sticky bar at the bottom shows each person's running total, and dragging a row onto a person gives that item to them alone. About one screen for the sample receipt. |
+| "The shared pool is confusing and repeats what expenses do." | The pool was removed completely. The shopping list is a plain To buy list. A bought item gets an **Add as expense** button (price, who shares it) and then an **Expense added** tag. |
+| "Bills show the full amount, not mine, and not who has paid." | Bills are poll-style cards: "Your share $600.00" big, "of $3,000.00" small, "3 of 5 paid" with avatars and check marks, a friendly "3 days left", a **Mark my share paid** button, and a green outline when you have paid. **Add to calendar** replaced "Download all (.ics)" and has a one-line explanation. |
+| "What if an expense is wrong?" | **Dispute** on an expense opens an options menu (Not my purchase, Wrong amount, My share looks off, I already paid my share), an optional note, then a fair suggestion from Gemini or a built-in rule. Submitting saves it and tags the expense **Disputed**. |
+| "Dates look like computer text, and deleting is scary." | Dates read Today, Yesterday, a weekday or "Dec 3", and bills read "3 days left" or "2 days overdue". Every delete (expense, shopping item, bill, poll, fund goal or plan) asks first in a small sheet. |
+| "Receipt scans are slow." | Photos are shrunk in the browser (longest side 1600 pixels, JPEG at 0.8) before they are sent. |
+
+### Commits for this iteration
+
+| Commit | What it does |
+|--------|--------------|
+| Real names, household name, and avatar fix | Part 1: names, apartment, header, profile sheet, wording |
+| Schema: unit, bill payment status, disputes | Part 2: new tables and columns, seed data |
+| Sleek redesign of home, tab bar, and expenses | Part 3 |
+| Compact receipt assignment with sticky totals | Part 4 |
+| Shopping list without the shared pool | Part 5 |
+| Bills show your share and who has paid | Part 6 |
+| Dispute this expense with AI suggestion | Part 7 |
+| Friendly dates, delete confirmations, photo resize | Part 8 |
+| Polish: compact emergency fund, polls title, stacked confirm fix, fresh screenshots | Found during the final click-through |
+
+## Iteration 2 (v3): decisions I made on my own
+
+These were not in the request. I chose them so the work could continue without questions. Each is easy to change.
+
+- **Bills no longer roll to the next month by themselves.** "Mark paid" used to move a recurring bill to its next due date. Now paying only marks your share, so "5 of 5 paid" stays visible until someone deletes or edits the bill.
+- **Each person's bill share is an equal split of the bill** between the five roommates. Extra cents go to the first people in a fixed order, so the shares always add up.
+- **The dispute suggestion is built from facts, then reworded.** The rule-based text always computes the numbers. Gemini is only asked to reword it and keep every amount, so it cannot invent figures. Everything is shown as a preview before it is saved. No chat threads, and an expense can be disputed again.
+- **Who can delete an expense:** only the person who paid or created it. Polls: only the person who started it.
+- **"Fund goal" delete** means clearing the goal (set back to $0). There is also **Delete plan** for the recurring contribution.
+- **Dropping an item on a person gives it to that person only.** In v2 each drop added a person. Sharing an item is done by tapping avatars.
+- **Receipt, bills, fund and shopping forms moved into sheets** to keep every page short. The Emergency fund page was rebuilt as a ring, two buttons and short lists to fit the "no more than about a screen and a half" rule.
+- **Bought shopping items turn into a normal expense** with source "manual" (no special badge), category guessed from the name (household when unsure), paid by whoever checked it off.
+- **The pool table stays in the database** (and its trigger) so old data is not destroyed, but nothing in the app uses it.
+- **Photos are always re-saved as JPEG**, even PNGs, so the sample PNG also goes through the same resize path.
+- **Receipt people appear alphabetically** (Abdullah, Anthony, Juan, Maaz, Rania) because the household list is sorted by name.
+- **Nudging a roommate on a bill only shows a message.** Nothing is sent.
+- **CLAUDE.md** was updated so the project rule no longer says to label things "Simulated".
+
+### Checks run on this version
+
+- 117 automated tests pass (`npm test`), and `npm run build` succeeds.
+- Every part was clicked through in a real Chromium browser at 390x844 (with emulated touch, including a touch drag) and at 1440x900, against a stand-in Supabase server. That covered login, switching roommates, adding an expense by typing and manually, the receipt flow, add-as-expense, bills, the dispute flow with the AI fallback, polls, the emergency fund, delete confirmations, and friendly dates. No page needs more than about 1.5 screens on the seeded data, and no screen scrolls sideways.
+- The final pass found and fixed: a delete confirmation hidden behind another sheet, a too-long Emergency fund page, and a Polls page still titled "Votes".
+- The schema was run twice and against a v2 database on a throwaway local Postgres. Data was kept and the new tables behaved.
+
+### Still untested in version 3
+
+- **A real Supabase project and real Gemini**, as before. The dispute prompt and the new endpoint were tested with fake Gemini and Supabase servers only.
+- **A real phone, iPhone Safari and Android Chrome.** Touch was emulated.
+- **Real calendar import** of the `.ics` file, and **real camera photos** (HEIC from an iPhone may need a JPEG setting).
+- **Large household sizes:** the layouts assume exactly five roommates.
