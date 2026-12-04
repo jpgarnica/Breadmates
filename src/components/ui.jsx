@@ -1,6 +1,6 @@
 // Small shared UI pieces: skeletons, empty states, avatar stacks and category icons.
 import Avatar from './Avatar.jsx'
-import { BoltIcon, ForkIcon, HomeIcon, CartIcon, SparkleIcon, TagIcon } from './icons.jsx'
+import { BagIcon, BoltIcon, ForkIcon, HomeIcon, SprayIcon, TagIcon, WifiIcon } from './icons.jsx'
 
 // Gray pulsing blocks shown while data loads.
 export function Skeleton({ rows = 3, height = 64 }) {
@@ -48,24 +48,24 @@ export function AvatarStack({ names, size = 28, max = 4 }) {
 }
 
 const CATEGORY_ICONS = {
-  groceries: CartIcon,
-  utilities: BoltIcon,
+  groceries: BagIcon,
+  utilities: BoltIcon, // Electric, Water and other utilities
+  internet: WifiIcon,
   rent: HomeIcon,
   dining: ForkIcon,
-  household: SparkleIcon,
+  household: SprayIcon,
   other: TagIcon,
 }
 
-// Round icon for an expense category.
-export function CategoryIcon({ category, size = 44 }) {
+// Round white icon for an expense category.
+export function CategoryIcon({ category, size = 40 }) {
   const Icon = CATEGORY_ICONS[category] ?? TagIcon
   return (
-    <span className={`cat-icon cat-${CATEGORY_ICONS[category] ? category : 'other'}`} style={{ width: size, height: size }} title={category}>
-      <Icon size={Math.round(size * 0.5)} />
+    <span className="v-cat" style={{ width: size, height: size }} title={category}>
+      <Icon size={Math.round(size * 0.45)} />
     </span>
   )
 }
-
 // Money with a text label so color is never the only signal: "you owe $5.00" / "owes you $5.00".
 export function Amount({ cents, format, positiveLabel, negativeLabel, className = '' }) {
   const label = cents > 0 ? positiveLabel : cents < 0 ? negativeLabel : ''

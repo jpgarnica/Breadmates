@@ -1,4 +1,4 @@
-# PayUp demo guide
+# Breadmates demo guide
 
 ## Demo-day checklist
 
@@ -13,7 +13,7 @@
 - [ ] `npm run dev`, then open http://localhost:5173.
 - [ ] Test **one natural-language entry**: tap the **Maaz** chip, tap the green **+**, then **Type it**, type `I paid $63 at Kroger, split between me, Anthony, and Rania.`, tap **Read it**, then **Confirm and save**. Note whether the badge says **AI** or **Basic parser**.
 - [ ] Test **one receipt**: tap **+**, then **Scan receipt**, then **Try the sample receipt image**. Tap a few avatars, or drag an item's grip onto a person in the bottom bar, and confirm the totals change. You do not need to save.
-- [ ] Run `npm run seed:reset` again so the demo starts clean, then reload the page, tap your avatar (top right), and tap **Log out**.
+- [ ] Run `npm run seed:reset` again so the demo starts clean, then reload the page, open **More**, and tap **Sign out**.
 - [ ] **Test the phone once** if you plan to show one: run `npm run dev:phone`, open the printed address on the phone, log in, and add one expense. The laptop with the phone-shaped frame is the main plan. A real phone is a bonus, so do not depend on it.
 
 **Right before you present**
@@ -21,7 +21,7 @@
 - [ ] Close every other tab and app. Turn on **Do Not Disturb** so no notifications pop up.
 - [ ] Keep the Terminal window open behind the browser so you can see if the server stops.
 - [ ] Connect to the projector and confirm the screen mirrors before you start.
-- [ ] Have `public/sample-receipt.png` and your backup screenshots (`docs/screenshots/`) handy.
+- [ ] Have `public/sample-receipt.png` and your backup screenshots (`docs/screens-v2-r2/`) handy.
 
 **If an AI step falls back**
 The app is built to keep going. The badge changes from **AI** to **Basic parser: AI unavailable**, and the result is still correct. Stay calm and say one sentence:
@@ -35,9 +35,13 @@ To practise this on purpose, set `AI_DISABLED=true` in `.env`, restart `npm run 
 
 ## Demo script (about 10 minutes)
 
+**Round 3 notes:** the app always reads as Monday November 30, 2026. Home has a chat button (try sending Rania "PAY ME FOR THE TACOS"). Buying something on the Shopping list (tap its circle, who bought it, how much) creates a real expense, so Home updates. Run `npm run seed:reset` before presenting.
+
+**Version 4 navigation:** Home is read-only. Bills and Insights live under **Expenses** (chips at the top). **+** opens a full Add page (type it, scan receipt, quick expense, bill). Receipts are dragged onto the people at the top of the screen. Profile, switching roommate and sign out are under **More**. Where a step below says "More, Bills and calendar", use **Expenses, Bills**.
+
 Say once near the start: this is a class prototype with fictional people and data, and settling up only records entries. Everything below uses the bottom tab bar, the raised green **+**, and your avatar (top right).
 
-**Seeded data to expect:** household "Comet Common Apartments, Unit 3301" with Juan, Anthony, Rania, Maaz and Abdullah, with expenses from last month and this month. Rent is due in 3 days (3 of 5 paid), Electric is 2 days overdue (2 of 5 paid), Internet is due in 9 days (4 of 5 paid). The shopping list has 3 items to buy and one bought item ("Dish sponges"). One poll is open about a noisy washing machine, with one vote (Anthony, "Call maintenance"). The emergency fund goal is $1,000.
+**Seeded data to expect:** household "Comet Apartments, Unit 3301" with Juan, Anthony, Rania, Maaz and Abdullah. Juan's Home shows You owe $30.96 (net): he owes $47.21 (Maaz $18.68, Anthony $23.75, Rania $4.78), is owed $16.25 (Abdullah) and has a $27.00 overdue Utilities share in the red card. Rent is due in 4 days (3 of 5 paid, Juan paid), Utilities is 1 day overdue (4 of 5, not Juan), Internet is due in 9 days (2 of 5, not Juan). Expenses older than 4 days read "Settled". Two polls are open (washing machine, deep clean day). The emergency fund goal is $1,000. Salsa Verde is NOT seeded: create it live with **+**, **Scan receipt**.
 
 | Time | Who | What to tap | What to say | If something fails |
 |------|-----|-------------|-------------|--------------------|
@@ -48,7 +52,7 @@ Say once near the start: this is a class prototype with fictional people and dat
 | 3:45 | Maaz | Tap **Insights**. Point at the donut, the legend and the "vs last month" chip. Tap **Activity** to go back. | "A quick view of where the household's money goes, and how this month compares." | None needed. |
 | 4:15 | Maaz | Tap **+**, then **Scan receipt**, then **Try the sample receipt image**. Everyone shares every item at first. Tap two avatars on one item to remove them. Drag another item's grip (the dots) down onto a person in the bar at the bottom. Point at each person's running total, then tap **Save expense**. | "For restaurant bills, take a photo. Everyone pays for what they ate, and tax and tip are shared in proportion. The totals always add up to the receipt." | If the AI cannot read it, tap **Load sample receipt data (no AI)**. |
 | 6:00 | Maaz | Tap **Shopping**. Tap the circle next to "Laundry detergent", then tap **Add as expense**, enter `12.99`, and save. Point at the **Expense added** tag. | "We tried a shared money pool and removed it, because it duplicated expenses. Now a bought item becomes a normal expense with one tap." | None needed. |
-| 7:00 | Maaz | Tap **More**, then **Bills and calendar**. Point at the cards, then tap **Mark my share paid** on Electric and watch the avatars update. Tap a faded avatar to nudge. Tap **Add to calendar**. | "Each bill shows your share, who has paid, and how many days are left. Add to calendar downloads a file for Apple or Google Calendar." | If the download is blocked, skip it and point at the **2 days overdue** text. |
+| 7:00 | Maaz | Tap **Expenses**, then **Bills**. Point at the cards, then tap **Mark my share paid** on Utilities and watch the avatars update. Tap a faded avatar to nudge. Tap **Add to calendar**. | "Each bill shows your share, who has paid, and how many days are left. Add to calendar downloads a file for Apple or Google Calendar." | If the download is blocked, skip it and point at the **2 days overdue** text. |
 | 8:15 | Maaz, then Abdullah | Tap **More**, then **Polls**. Tap **Call maintenance**, then **Ask AI for a suggestion**. Tap your avatar, then **Switch roommate (demo)**, then **Abdullah**. Tap **More**, **Polls**, **Call maintenance**. | "Household problems get a vote. More than half the house agreeing closes the poll on its own. The AI only suggests, the vote decides." | If the suggestion says *Basic parser*, that is the rule-based suggestion. |
 | 9:15 | Abdullah | Tap **More**, then **Emergency fund**. Tap **Contribute now**, type `20`, and confirm. Point at the progress ring. | "Roommates build a shared emergency fund with a goal and a progress ring." | None needed. |
 

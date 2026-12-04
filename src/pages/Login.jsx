@@ -39,12 +39,10 @@ export default function Login() {
   }
 
   return (
-    <div className="screen">
+    <div className="screen login-screen">
       <div className="login">
         <div className="login-brand">
-          <div className="logo-mark" aria-hidden="true">
-            {APP_NAME.charAt(0)}
-          </div>
+          <img className="logo-img" src="/logo.svg" width="72" height="72" alt="" />
           <h1>{APP_NAME}</h1>
           <p className="muted">{APP_TAGLINE}</p>
         </div>

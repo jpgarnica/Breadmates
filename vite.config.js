@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
     define: { __DEMO_PASSWORD__: JSON.stringify(demoPassword) },
     server: {
       port: 5173,
+    allowedHosts: [".trycloudflare.com"],
       proxy: { '/api': 'http://localhost:3001' },
     },
   }

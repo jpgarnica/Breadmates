@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import ConfirmSheet from '../components/ConfirmSheet.jsx'
 import Sheet from '../components/Sheet.jsx'
+import Scroll from '../components/Scroll.jsx'
 import Avatar from '../components/Avatar.jsx'
 import { PiggyIcon } from '../components/icons.jsx'
 import { NoticeToast } from '../components/Toast.jsx'
@@ -13,7 +14,7 @@ import { friendlyDate } from '../lib/dates.js'
 import { formatCents, parseDollarsToCents } from '../lib/money.js'
 import { addDays, addMonths } from '../lib/bills.js'
 
-export default function Fund() {
+function FundInner() {
   const { household, members, userId, nameOf } = useAuth()
   const { data, loading, error, reload } = useAsync(() => fetchFund(household.id), [household.id])
   const today = todayISO()
@@ -302,5 +303,13 @@ export default function Fund() {
         </form>
       </Sheet>
     </div>
+  )
+}
+
+export default function Fund() {
+  return (
+    <Scroll className="legacy">
+      <FundInner />
+    </Scroll>
   )
 }

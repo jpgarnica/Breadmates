@@ -7,10 +7,13 @@ import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Expenses from './pages/Expenses.jsx'
 import Receipts from './pages/Receipts.jsx'
-import Reminders from './pages/Reminders.jsx'
 import Shopping from './pages/Shopping.jsx'
 import Votes from './pages/Votes.jsx'
 import Fund from './pages/Fund.jsx'
+import Add from './pages/Add.jsx'
+import More from './pages/More.jsx'
+import Messages from './pages/Messages.jsx'
+import Thread from './pages/Thread.jsx'
 
 export default function App() {
   return (
@@ -29,7 +32,11 @@ export default function App() {
         <Route path="/expenses" element={<Expenses />} />
         <Route path="/receipts" element={<Receipts />} />
         <Route path="/shopping" element={<Shopping />} />
-        <Route path="/reminders" element={<Reminders />} />
+        <Route path="/reminders" element={<Navigate to="/expenses?seg=bills" replace />} />
+        <Route path="/add" element={<Add />} />
+        <Route path="/more" element={<More />} />
+        <Route path="/messages" element={<Messages />} />
+        <Route path="/messages/:otherId" element={<Thread />} />
         <Route path="/votes" element={<Votes />} />
         <Route path="/fund" element={<Fund />} />
       </Route>

@@ -1,20 +1,20 @@
 // Pure receipt logic. All amounts are integer cents.
 import { splitEvenly } from './money.js'
 
+// The built-in sample (Scan receipt without a photo). Tax is the 8.25 percent rule: 3397 * 0.0825 = 280 cents.
 export const SAMPLE_RECEIPT = {
-  merchant: 'Casa Verde Cantina',
+  merchant: 'Salsa Verde Tacos',
   items: [
-    { name: 'Chips & Queso', cents: 850 },
-    { name: 'Street Tacos', cents: 1400 },
-    { name: 'Chicken Burrito', cents: 1325 },
-    { name: 'Veggie Bowl', cents: 1275 },
-    { name: 'Margarita', cents: 900 },
-    { name: 'Iced Tea', cents: 350 },
-    { name: 'Churros', cents: 625 },
+    { name: 'Coca-Cola', cents: 300 },
+    { name: 'Lemonade', cents: 300 },
+    { name: 'Horchata', cents: 300 },
+    { name: 'Quesabirria', cents: 1099 },
+    { name: 'Tacos Al Pastor x3', cents: 699 },
+    { name: 'Tacos Asada x3', cents: 699 },
   ],
-  taxCents: 555,
-  tipCents: 1200,
-  totalCents: 8480,
+  taxCents: 280,
+  tipCents: 0,
+  totalCents: 3677,
 }
 
 export const sumItems = (items) => items.reduce((sum, it) => sum + it.cents, 0)

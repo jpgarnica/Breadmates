@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import ConfirmSheet from '../components/ConfirmSheet.jsx'
+import Scroll from '../components/Scroll.jsx'
 import Avatar from '../components/Avatar.jsx'
 import { CheckIcon, SparkleIcon, VoteIcon } from '../components/icons.jsx'
 import { NoticeToast } from '../components/Toast.jsx'
-import { AvatarStack, EmptyState, Skeleton } from '../components/ui.jsx'
+import { EmptyState, Skeleton } from '../components/ui.jsx'
 import { useAuth } from '../lib/auth.jsx'
 import { suggestResolution } from '../lib/api.js'
 import { castVote, closePoll, createPoll, deletePoll, fetchPolls, useAsync } from '../lib/data.js'
 import { leader, majorityWinner, ruleSuggestion, tally, validatePoll } from '../lib/votes.js'
 
-export default function Votes() {
+function VotesInner() {
   const { household, members, userId, nameOf } = useAuth()
   const { data, loading, error, reload } = useAsync(() => fetchPolls(household.id), [household.id])
 
@@ -119,48 +120,40 @@ export default function Votes() {
     const suggestion = suggestions[poll.id]
 
     return (
-      <div key={poll.id} className="card">
-        <div className="row between wrap">
-          <h2 style={{ flex: 1, minWidth: 0 }}>{poll.question}</h2>
-          <span className={`badge ${isOpen ? 'soon' : ''}`}>{isOpen ? 'Open' : 'Closed'}</span>
+      <div key={poll.id} className="v-poll">
+        <div className="q-row">
+          <h2 className="q">{poll.question}</h2>
+          <span className={`v-status ${isOpen ? 'open' : 'closed'}`}>{isOpen ? 'Open' : 'Closed'}</span>
         </div>
-        <div className="muted small-text who-line" style={{ fontWeight: 500 }}>
-          {poll.created_by && <Avatar userId={poll.created_by} size={22} />}
-          Started by {poll.created_by ? nameOf(poll.created_by) : 'someone'} · {votes.length} of {memberCount} have voted
+        <div className="by">
+          {poll.created_by && <Avatar userId={poll.created_by} size={20} />}
+          <span>
+            Started by {poll.created_by ? nameOf(poll.created_by) : 'someone'} · {votes.length} of {memberCount} have voted
+          </span>
         </div>
 
-        <div className="stack" style={{ gap: 10 }}>
+        <div className="opts">
           {poll.options.map((option, i) => {
-            const voterNames = votes.filter((v) => v.option_index === i).map((v) => nameOf(v.user_id))
-            const pct = memberCount ? Math.round((counts[i] / memberCount) * 100) : 0
+            const voters = votes.filter((v) => v.option_index === i).map((v) => v.user_id)
             return (
-              <button
-                key={i}
-                type="button"
-                className={`opt ${mine === i ? 'mine' : ''}`}
-                disabled={!isOpen}
-                aria-pressed={mine === i}
-                onClick={() => vote(poll, i)}
-              >
-                <span className="opt-bar" style={{ width: `${pct}%` }} aria-hidden="true" />
-                <span className="opt-top">
-                  <span className="who-line">
-                    {mine === i && <CheckIcon size={18} />}
-                    {option}
+              <button key={i} type="button" className={`v-opt-row ${mine === i ? 'mine' : ''}`} disabled={!isOpen} aria-pressed={mine === i} onClick={() => vote(poll, i)}>
+                {mine === i && <CheckIcon size={16} strokeWidth={3} />}
+                <span className="on">{option}</span>
+                {voters.length > 0 && (
+                  <span className="vf" aria-label={`Voted: ${voters.map((id) => nameOf(id)).join(', ')}`}>
+                    {voters.slice(0, 3).map((id, k) => (
+                      <Avatar key={id} userId={id} size={20} ring style={{ marginLeft: k ? -6 : 0 }} />
+                    ))}
+                    {voters.length > 3 && (
+                      <span className="more" style={{ marginLeft: -6 }}>
+                        +{voters.length - 3}
+                      </span>
+                    )}
                   </span>
-                  <span className="money">
-                    {counts[i]} {counts[i] === 1 ? 'vote' : 'votes'}
-                  </span>
-                </span>
-                <span className="opt-voters">
-                  {voterNames.length > 0 ? (
-                    <>
-                      <AvatarStack names={voterNames} size={22} max={5} />
-                      <span>{voterNames.join(', ')}</span>
-                    </>
-                  ) : (
-                    'No votes yet'
-                  )}
+                )}
+                <span className="grow" />
+                <span className="cnt">
+                  {counts[i]} {counts[i] === 1 ? 'vote' : 'votes'}
                 </span>
               </button>
             )
@@ -176,8 +169,6 @@ export default function Votes() {
                 : 'Closed without a clear winner.'}
           </div>
         )}
-        {isOpen && mine === null && <div className="muted">You have not voted yet. Pick an option above.</div>}
-        {isOpen && mine !== null && <div className="muted">You can change your vote until the poll closes.</div>}
         {pollError[poll.id] && <div className="alert error">{pollError[poll.id]}</div>}
 
         {suggestion?.text && (
@@ -197,18 +188,18 @@ export default function Votes() {
           </div>
         )}
 
-        <div className="row wrap">
-          <button type="button" className="btn small" disabled={suggestion?.busy} onClick={() => ask(poll, counts)}>
-            <SparkleIcon size={18} />
+        <div className="v-poll-actions">
+          <button type="button" className="v-ask" disabled={suggestion?.busy} onClick={() => ask(poll, counts)}>
+            <SparkleIcon size={14} />
             {suggestion?.busy ? 'Thinking…' : 'Ask AI for a suggestion'}
           </button>
           {isOpen && poll.created_by === userId && (
-            <button type="button" className="btn small ghost danger" onClick={() => close(poll)}>
+            <button type="button" className="link-quiet" onClick={() => close(poll)}>
               Close poll
             </button>
           )}
           {poll.created_by === userId && (
-            <button type="button" className="btn small ghost danger" onClick={() => setDeleting(poll)}>
+            <button type="button" className="link-quiet" onClick={() => setDeleting(poll)}>
               Delete poll
             </button>
           )}
@@ -218,19 +209,19 @@ export default function Votes() {
   }
 
   return (
-    <div className="stack">
+    <div className="v-polls">
       <NoticeToast text={notice} />
       <ConfirmSheet target={deleting} title="Delete this poll?" body={deleting ? `"${deleting.question}" and its votes will be removed.` : ''} onConfirm={removePoll} onCancel={() => setDeleting(null)} />
-      <div className="page-head">
-        <h1 className="page-title">Polls</h1>
-        <button type="button" className="btn small primary" onClick={() => setCreating((c) => !c)}>
+      <div className="v-head">
+        <h1 className="v-title">Polls</h1>
+        <button type="button" className="v-start" onClick={() => setCreating((c) => !c)}>
           {creating ? 'Cancel' : 'Start a poll'}
         </button>
       </div>
-      <p className="muted">Decide household problems together. A poll closes on its own when more than half the household picks the same option.</p>
+      <p className="v-intro">A poll closes when more than half the household picks the same option.</p>
 
       {creating && (
-        <form className="card stack" onSubmit={create}>
+        <form className="v-poll form" onSubmit={create}>
           <h2>Start a poll</h2>
           <label>
             What needs deciding?
@@ -253,13 +244,21 @@ export default function Votes() {
       )}
 
       {open.length === 0 && closed.length === 0 && (
-        <div className="card">
+        <div className="v-soft pad">
           <EmptyState icon={VoteIcon} title="No polls yet" hint="Start one to settle a household problem." />
         </div>
       )}
       {open.map(renderPoll)}
-      {closed.length > 0 && <div className="section-title">Closed polls</div>}
+      {closed.length > 0 && <div className="v-label">Closed polls</div>}
       {closed.map(renderPoll)}
     </div>
+  )
+}
+
+export default function Votes() {
+  return (
+    <Scroll>
+      <VotesInner />
+    </Scroll>
   )
 }

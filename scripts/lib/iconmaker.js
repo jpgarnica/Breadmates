@@ -48,7 +48,7 @@ export const GLYPHS = {
 // First usable letter or digit of the name, upper case. Falls back to "P" if there is none.
 export function initialOf(name) {
   const ch = [...String(name ?? '').toUpperCase()].find((c) => GLYPHS[c])
-  return ch ?? 'P'
+  return ch ?? 'B'
 }
 
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))

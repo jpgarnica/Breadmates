@@ -1,4 +1,4 @@
-# PayUp
+# Breadmates
 
 An AI-assisted roommate expense manager for a household of 5 fictional roommates. Built as a class prototype for BUAN 3301.
 
@@ -21,14 +21,17 @@ Left out on purpose: autopay, utility usage warnings, and move-out settlement.
 
 ## Using the app
 
-The bottom tab bar has **Home**, **Expenses**, a raised green **+**, **Shopping**, and **More**.
+The floating tab bar has **Home**, **Expenses**, a raised green **+**, **Shopping**, and **More**.
 
-- **+** opens a sheet with three ways to add an expense: **Type it** (a sentence), **Scan receipt**, or **Add manually**. It is the only place expenses are added.
-- **More** holds the features: **Bills and calendar**, **Polls**, **Emergency fund** and **Receipts**.
-- Tap your **avatar** (top right) for your profile: your name and household, **Switch roommate (demo)** (one tap to become another roommate, handy for demos), and **Log out**.
-- Tap any expense to see who paid and each person's share. Every delete asks "Delete this ...?" first.
+- **Home** is read-only: your balance (what you owe, minus what you are owed), the red overdue bill card, and who you owe. **Settle up** opens a sheet where you pick who to pay, then confirms and records each payment. **Remind** nudges the people who owe you.
+- **Expenses** has three chips: **Activity** (day by day, with "you owe" and "you're owed"), **Bills** (cards with your share and who has paid) and **Insights** (the last full month, with a donut chart, category changes and a bill calendar).
+- **+** opens the Add page: type it like a text, **Scan receipt**, **Quick expense** or **Bill**. It is the only place things are added.
+- On a receipt, drag each item onto a person (or tap the item, then the person). Press and hold a person who did not go. Unclaimed items are split between the people who went, and tax is added when you save.
+- **Shopping** is a list of tiles. Check an item off when bought. Whoever bought it can tap **Add as expense**.
+- **More** has your profile, the roommates, **Reminders** and **Smart add** switches, **Sign out**, and **Polls**, **Emergency fund** and **Switch roommate (demo)**.
+- Tap any expense to see who paid and each share, or to dispute it. Every delete asks first.
 
-Screenshots are in `docs/screenshots/`. How the build went, and what is still untested, is in `ITERATION_LOG.md`.
+The approved designs are in `design/`. Screenshots of the app are in `docs/screens-v2-r2/`. How the build went, and what is still untested, is in `ITERATION_LOG.md`.
 
 ## How the AI works
 
@@ -46,7 +49,7 @@ React + Vite, Supabase (Postgres and email/password login), Express, Google Gemi
 ## Upgrading from an earlier version (v2 to v3)
 
 1. Open your Supabase project, then **SQL Editor**, paste the whole of `supabase/schema.sql`, and press **Run**. If Supabase asks whether to enable row level security, choose **Run and enable RLS**. The file is safe to run again and keeps your data. It adds the unit number, who has paid each bill, disputes, and the link from a shopping item to its expense.
-2. `npm install`, then `npm run seed:reset` (the roommates are now Juan, Anthony, Rania, Maaz and Abdullah in "Comet Common Apartments").
+2. `npm install`, then `npm run seed:reset` (the roommates are now Juan, Anthony, Rania, Maaz and Abdullah in "Comet Apartments").
 3. `npm run doctor`, then `npm run dev`.
 
 ## Setup
@@ -171,3 +174,21 @@ The page title, login screen, header, install manifest and icons all follow. `np
 - **Badge says "Basic parser: AI unavailable".** The Gemini key is missing, the free quota is used up, or the model name is wrong. The app still works.
 - **Login fails for a demo user.** Run `npm run seed` again, and make sure `DEMO_PASSWORD` has not changed since the last seed.
 - **Everything shows an error right after a break.** Your free Supabase project may be paused. Restore it from the dashboard.
+
+## What the screens show (data rules)
+
+- An **expense** is a one-time shared purchase: one person paid and it is split between some roommates. Only expenses create "you owe" and "you're owed" amounts.
+- A **bill** (Rent, Utilities, Internet) is paid by everyone into the bill. It never creates "you owe" or "owes you". It shows in Activity only once all five roommates have paid, as one row dated on its due date.
+- An expense older than 4 days, or whose balance with that person is already cleared, reads **Settled**. The seed settles these with real payment rows, so Home counts only the last 4 days.
+- Home number = You owe, minus Owed to you, plus your share of every overdue bill you have not paid.
+- Activity, the summary tiles and Insights all use the same rows, so their totals always agree.
+
+After unzipping a new version run `npm run seed:reset`, because the sample data changes between versions.
+
+## The demo clock
+
+For the class demo the app behaves as if today is Monday November 30, 2026, whatever the real date is. All dates ("Today", "Yesterday", "3 days left", "Settled", the seed data and the date on every new record) come from `src/lib/demoClock.js`. Set `VITE_DEMO_TODAY=YYYY-MM-DD` to use another date, or `VITE_DEMO_TODAY=real` to use the real clock, then restart `npm run dev` and run `npm run seed:reset`.
+
+## Messages
+
+Home has a chat button next to the bell. Roommates can send each other short text messages (500 characters). It needs the `messages` table: paste all of `supabase/schema.sql` into the Supabase SQL Editor and press Run (or run just `supabase/round3_migration.sql`), then `npm run seed:reset`.

@@ -38,18 +38,18 @@ function readPng(buf) {
 
 test('every letter and digit has a glyph, and the app initial is picked sensibly', () => {
   for (const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') assert.ok(GLYPHS[c], c)
-  assert.equal(initialOf('PayUp'), 'P')
+  assert.equal(initialOf('Breadmates'), 'B')
   assert.equal(initialOf('  zip pay'), 'Z')
   assert.equal(initialOf('!!x'), 'X')
-  assert.equal(initialOf(''), 'P')
+  assert.equal(initialOf(''), 'B')
 })
 
 test('generated icons are valid PNGs of the right size with the right corners', () => {
-  const rounded = readPng(renderIcon({ letter: 'P', bg: THEME_COLOR, ink: ICON_INK, size: 96, rounded: true }))
+  const rounded = readPng(renderIcon({ letter: 'P', bg: '#00d64f', ink: ICON_INK, size: 96, rounded: true }))
   assert.equal(rounded.width, 96)
   assert.equal(rounded.px(0, 0)[3], 0, 'rounded icon has transparent corners')
   assert.equal(rounded.px(48, 4)[3], 255)
-  const full = readPng(renderIcon({ letter: 'P', bg: THEME_COLOR, ink: ICON_INK, size: 96, rounded: false }))
+  const full = readPng(renderIcon({ letter: 'P', bg: '#00d64f', ink: ICON_INK, size: 96, rounded: false }))
   assert.equal(full.px(0, 0)[3], 255, 'full-bleed icon fills the corners')
   assert.deepEqual(full.px(2, 2).slice(0, 3), [0, 214, 79], 'background is the brand green')
   // the letter is drawn: some pixel near the middle is ink-colored
@@ -69,17 +69,18 @@ test('the manifest is installable and comes from the app config', () => {
   assert.ok(m.icons.some((i) => i.sizes === '512x512' && i.purpose === 'maskable'))
 })
 
-test('committed icons, favicon and manifest match the app name (fails if you rename without running npm run icons)', () => {
+test('committed manifest matches the app name, and the icons and favicon are the Breadmates logo files', () => {
   const manifest = JSON.parse(fs.readFileSync(pub('manifest.webmanifest'), 'utf8'))
   assert.deepEqual(manifest, buildManifest({ name: APP_NAME, tagline: APP_TAGLINE, theme: THEME_COLOR, background: BACKGROUND_COLOR }), 'run: npm run icons')
-  assert.equal(fs.readFileSync(pub('favicon.svg'), 'utf8'), faviconSvg({ letter: initialOf(APP_NAME), bg: THEME_COLOR, ink: ICON_INK }), 'run: npm run icons')
-  for (const [file, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['icon-maskable-512.png', 512], ['apple-touch-icon.png', 180]]) {
+  assert.equal(APP_NAME, 'Breadmates')
+  const favicon = fs.readFileSync(pub('favicon.svg'), 'utf8')
+  assert.ok(/<svg/.test(favicon) && /0A5233/i.test(favicon), 'favicon is the emerald logo')
+  assert.equal(fs.readFileSync(pub('logo.svg'), 'utf8').includes('0A5233') || fs.readFileSync(pub('logo.svg'), 'utf8').includes('0a5233'), true)
+  for (const [file, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['icon-maskable-512.png', 512], ['apple-touch-icon.png', 180], ['breadmates_icon_192.png', 192], ['breadmates_icon_512.png', 512], ['breadmates_favicon_32.png', 32]]) {
     const png = readPng(fs.readFileSync(pub(file)))
     assert.equal(png.width, size, file)
     assert.equal(png.height, size, file)
   }
-  const fresh = renderIcon({ letter: initialOf(APP_NAME), bg: THEME_COLOR, ink: ICON_INK, size: 180, rounded: false })
-  assert.ok(fresh.equals(fs.readFileSync(pub('apple-touch-icon.png'))), 'apple-touch-icon is stale, run: npm run icons')
 })
 
 test('index.html has the install and iPhone tags, and the app registers no service worker', () => {
@@ -112,9 +113,9 @@ test('dev:phone lists only real network addresses, with the Vite port', () => {
 import { renameInText } from '../scripts/lib/rename.js'
 
 test('renaming the app updates the old name in text, whole word only', () => {
-  assert.equal(renameInText('# PayUp\nPayUp is great. PayUps and MyPayUp stay.', 'PayUp', 'Zap'), '# Zap\nZap is great. PayUps and MyPayUp stay.')
-  assert.equal(renameInText('Open PayUp. (PayUp)', 'PayUp', 'A.B'), 'Open A.B. (A.B)')
-  assert.equal(renameInText('same', 'PayUp', 'PayUp'), 'same')
+  assert.equal(renameInText('# Breadmates\nBreadmates is great. Breadmatesy and MyBreadmates stay.', 'Breadmates', 'Zap'), '# Zap\nZap is great. Breadmatesy and MyBreadmates stay.')
+  assert.equal(renameInText('Open Breadmates. (Breadmates)', 'Breadmates', 'A.B'), 'Open A.B. (A.B)')
+  assert.equal(renameInText('same', 'Breadmates', 'Breadmates'), 'same')
   assert.equal(renameInText('x', '', 'Zap'), 'x')
-  assert.equal(renameInText('$1 PayUp', 'PayUp', '$&'), '$1 $&', 'special characters in the new name are kept literally')
+  assert.equal(renameInText('$1 Breadmates', 'Breadmates', '$&'), '$1 $&', 'special characters in the new name are kept literally')
 })

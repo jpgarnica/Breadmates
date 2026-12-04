@@ -1,3 +1,4 @@
+import { demoToday } from './demoClock.js'
 // Builds an iCalendar (RFC 5545) file by hand. Works with Apple Calendar and Google Calendar import.
 // bills: [{ id, name, amount_cents, due_date, recurrence }]
 import { addDays } from './bills.js'
@@ -63,7 +64,7 @@ export function buildEvent(bill, now) {
   return lines
 }
 
-export function buildICS(bills, now = new Date()) {
+export function buildICS(bills, now = demoToday()) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RoomSplit//Class Prototype//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
   for (const bill of bills) lines.push(...buildEvent(bill, now))
   lines.push('END:VCALENDAR')

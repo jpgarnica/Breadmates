@@ -6,6 +6,7 @@ export const SOURCE_LABELS = {
   'nl-ai': 'AI',
   'nl-basic': 'Basic parser',
   receipt: 'Receipt',
+  shopping: 'From shopping list',
 }
 
 // Keyword map for the no-AI fallback. First matching category wins.

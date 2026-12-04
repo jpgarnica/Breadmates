@@ -1,5 +1,6 @@
 import { resizeReceiptImage } from './image.js'
 import { parseExpenseBasic } from './parseExpenseBasic.js'
+import { smartAddEnabled } from './prefs.js'
 import { supabase } from './supabase.js'
 
 async function authHeaders() {
@@ -45,6 +46,8 @@ export async function parseReceiptImage(original) {
 // If the server is down or unreachable, the basic parser runs right here in the browser.
 // Returns { source: 'ai' | 'basic', parsed }.
 export async function parseExpenseText(text, members, meId) {
+  // Smart add switched off in More: use the built-in basic parser only (no AI call).
+  if (!smartAddEnabled()) return { source: 'basic', parsed: parseExpenseBasic(text, members, meId) }
   let res
   try {
     res = await fetch('/api/parse-expense', {

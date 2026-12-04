@@ -101,7 +101,7 @@ test('everything good: all PASS, exit 0, no secrets printed', async () => {
   assert.match(r.out, /PASS {2}Supabase URL and publishable key work \(publishable key\)/)
   assert.match(r.out, /PASS {2}Supabase secret key works \(secret key\)/)
   assert.match(r.out, /SKIP {2}SUPABASE_DB_URL connects/)
-  assert.match(r.out, /PASS {2}Database tables exist \(14 of 14\)/)
+  assert.match(r.out, /PASS {2}Database tables exist \(15 of 15\)/)
   assert.match(r.out, /PASS {2}households\.unit column exists/)
   assert.match(r.out, /PASS {2}5 demo users exist/)
   assert.match(r.out, /PASS {2}Demo login works/)
@@ -191,14 +191,14 @@ test('a database URL that cannot connect fails with the session pooler hint and 
 
 test('--receipt sends the sample image and prints the parsed items', async () => {
   geminiBehavior = {
-    'model-a': { status: 200, body: reply({ merchant: 'Casa Verde', items: [{ name: 'Chips & Queso', price: 8.5 }, { name: 'Churros', price: 6.25 }], tax: 1.2, tip: 2, total: 17.95 }) },
+    'model-a': { status: 200, body: reply({ merchant: 'Salsa Verde', items: [{ name: 'Coca-Cola', price: 3 }, { name: 'Horchata', price: 3 }], tax: 0.5, tip: 0, total: 6.5 }) },
   }
   // doctor's two small "ok" calls use the same fake, so give them a reply they accept too
   const r = await doctor({}, ['--receipt'])
   geminiBehavior = {}
   assert.match(r.out, /Gemini reads public\/sample-receipt\.png/)
-  assert.match(r.out, /Chips & Queso\s+\$8\.50/)
-  assert.match(r.out, /Total\s+\$17\.95/)
+  assert.match(r.out, /Coca-Cola\s+\$3\.00/)
+  assert.match(r.out, /Total\s+\$6\.50/)
   noSecrets(r.out)
 })
 

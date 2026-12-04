@@ -1,8 +1,10 @@
+import { demoToday } from './demoClock.js'
+
 // Pure bill and date helpers. Dates are plain "YYYY-MM-DD" strings, handled in UTC so time zones cannot shift them.
 
 const pad = (n) => String(n).padStart(2, '0')
 
-export function todayISO(now = new Date()) {
+export function todayISO(now = demoToday()) {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 

@@ -8,6 +8,7 @@ import { APP_NAME } from './config/app.js'
 import './styles/tokens.css'
 import './index.css'
 import './styles/shell.css'
+import './styles/v4.css'
 
 document.title = APP_NAME
 

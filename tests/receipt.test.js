@@ -6,14 +6,14 @@ import { normalizeReceipt } from '../server/receiptParse.js'
 const sum = (obj) => Object.values(obj).reduce((a, b) => a + b, 0)
 
 test('the sample receipt adds up', () => {
-  assert.equal(sumItems(SAMPLE_RECEIPT.items), 6725)
+  assert.equal(sumItems(SAMPLE_RECEIPT.items), 3397)
   assert.equal(validateReceipt(SAMPLE_RECEIPT).ok, true)
 })
 
 test('validateReceipt flags a mismatch', () => {
-  const r = validateReceipt({ ...SAMPLE_RECEIPT, totalCents: 9000 })
+  const r = validateReceipt({ ...SAMPLE_RECEIPT, totalCents: 4000 })
   assert.equal(r.ok, false)
-  assert.equal(r.diffCents, 520)
+  assert.equal(r.diffCents, 323)
 })
 
 test('allocateProportionally always adds up exactly', () => {
@@ -49,13 +49,12 @@ test('an item split between people divides evenly with remainder cents handled',
 test('full sample receipt split four ways adds up to the total', () => {
   const items = SAMPLE_RECEIPT.items.map((it, i) => ({ id: i + 1, ...it }))
   const assignments = {
-    1: ['a', 'b', 'c', 'd'], // chips and queso shared by everyone
+    1: ['a', 'b', 'c', 'd'], // a drink shared by everyone
     2: ['a'],
     3: ['b'],
     4: ['c'],
     5: ['a', 'd'],
     6: ['d'],
-    7: ['b', 'c'],
   }
   const r = computeReceiptShares({ items, assignments, taxCents: SAMPLE_RECEIPT.taxCents, tipCents: SAMPLE_RECEIPT.tipCents })
   assert.equal(r.ok, true)

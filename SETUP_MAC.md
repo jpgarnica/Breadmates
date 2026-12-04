@@ -1,4 +1,4 @@
-# Set up PayUp on a Mac
+# Set up Breadmates on a Mac
 
 This guide assumes nothing is installed. It takes about 20 minutes. Everything in the app is fictional, and nothing moves real money.
 
@@ -107,7 +107,7 @@ npm run doctor
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser. Click one of the roommate buttons to log in. To log out or switch roommate later, tap your avatar in the top right.
+Open **http://localhost:5173** in your browser. Click one of the roommate buttons to log in. To sign out or switch roommate later, open **More**.
 
 To stop the app, go to Terminal and press **Control + C**.
 

@@ -4,18 +4,22 @@ import { useEffect, useRef } from 'react'
 // and puts focus back where it was when it closes.
 export default function Sheet({ open, onClose, label, tall = false, top = false, children }) {
   const panel = useRef(null)
+  // The latest onClose, kept in a ref. If the effect depended on onClose it would re-run on every render (a new function each
+  // time) and pull focus back to the panel after every keystroke in an input.
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
 
   useEffect(() => {
     if (!open) return undefined
     const before = document.activeElement
     panel.current?.focus({ preventScroll: true }) // focusing must never scroll the phone frame
-    const onKey = (e) => e.key === 'Escape' && onClose()
+    const onKey = (e) => e.key === 'Escape' && closeRef.current?.()
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
       if (before instanceof HTMLElement) before.focus({ preventScroll: true })
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
   return (

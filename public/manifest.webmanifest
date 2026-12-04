@@ -1,13 +1,13 @@
 {
-  "name": "PayUp",
-  "short_name": "PayUp",
+  "name": "Breadmates",
+  "short_name": "Breadmates",
   "description": "Split it. Settle it. Done.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
-  "theme_color": "#00d64f",
+  "theme_color": "#D4E8DA",
   "icons": [
     {
       "src": "/icon-192.png",
